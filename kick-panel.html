@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<!--
+  Kick OBS Panel
+  Kick yayınları için OBS paneli: canlı izleyici sayısı, takipçi sayısı ve chat tek pencerede.
+  Kurulum ve ayarlar için README.md dosyasına bakın. MIT Lisansı.
+  Kick ile resmi bir bağlantısı yoktur; Kick'in herkese açık web uç noktalarını kullanır.
+-->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kick Panel</title>
+<style>
+  :root {
+    --bg: #0b0e0f;
+    --panel: #13171a;
+    --panel2: #1b2024;
+    --line: #252b30;
+    --text: #e9edef;
+    --muted: #8b959b;
+    --kick: #53fc18;
+    --live: #ff3b3b;
+    --warn: #ffb020;
+    --fs: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font: var(--fs)/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+  body.seffaf { background: transparent; }
+  body.seffaf header, body.seffaf .stats, body.seffaf footer { background: rgba(11,14,15,.75); }
+  #app { display: flex; flex-direction: column; height: 100%; }
+
+  /* Üst bilgi */
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%; flex: none; overflow: hidden;
+    background: var(--panel2); display: grid; place-items: center;
+    font-weight: 800; color: var(--kick); border: 2px solid var(--line);
+  }
+  .avatar.live { border-color: var(--live); }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .who { min-width: 0; flex: 1; }
+  .name { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+  .name span.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { color: var(--muted); font-size: .82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live-badge {
+    flex: none; font-size: .68em; font-weight: 800; letter-spacing: .06em;
+    padding: 1px 6px; border-radius: 4px; background: var(--panel2); color: var(--muted);
+  }
+  .live-badge.on { background: var(--live); color: #fff; }
+  .icon-btn {
+    flex: none; background: none; border: 0; color: var(--muted); cursor: pointer;
+    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  }
+  .icon-btn:hover { background: var(--panel2); color: var(--text); }
+
+  /* Sayaçlar */
+  .stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  .stat .lbl {
+    display: flex; align-items: center; gap: 6px; color: var(--muted);
+    font-size: .72em; font-weight: 600; text-transform: uppercase; letter-spacing: .07em;
+  }
+  .stat .val {
+    font-size: 1.65em; font-weight: 800; line-height: 1.2;
+    font-variant-numeric: tabular-nums; transition: color .6s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .stat .val.bump { color: var(--kick); transition: none; }
+  .stat .sub { color: var(--muted); font-size: .75em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .sub b { color: var(--kick); font-weight: 700; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.live { background: var(--live); box-shadow: 0 0 0 0 rgba(255,59,59,.6); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 6px rgba(255,59,59,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,59,0); } }
+
+  /* Chat */
+  .chat-wrap { position: relative; flex: 1; min-height: 0; }
+  #chat { height: 100%; overflow-y: auto; padding: 6px 0 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #chat::-webkit-scrollbar { width: 8px; }
+  #chat::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  .msg { padding: 3px 12px; overflow-wrap: anywhere; }
+  .msg:hover { background: rgba(255,255,255,.03); }
+  .msg .tm { color: var(--muted); font-size: .72em; margin-right: 5px; font-variant-numeric: tabular-nums; }
+  .msg .u { font-weight: 700; }
+  .msg .bd { display: inline-flex; gap: 2px; margin-right: 4px; vertical-align: -2px; }
+  .msg .bd > * { width: 16px; height: 16px; border-radius: 3px; font-size: 10px; line-height: 16px; text-align: center; font-weight: 800; color: #000; }
+  .msg .bd img { object-fit: contain; }
+  .msg .reply { display: block; color: var(--muted); font-size: .78em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msg img.emote { height: 1.75em; vertical-align: middle; margin: -.25em 1px; }
+  .msg.deleted .c { opacity: .45; text-decoration: line-through; }
+  .msg.mention { background: rgba(83,252,24,.07); }
+  .sys {
+    margin: 5px 10px; padding: 6px 10px; border-radius: 8px; font-size: .9em;
+    background: rgba(83,252,24,.08); border-left: 3px solid var(--kick);
+  }
+  .sys.gray { background: var(--panel); border-left-color: var(--muted); color: var(--muted); }
+  .sys.gold { background: rgba(255,176,32,.09); border-left-color: var(--warn); }
+  .empty { color: var(--muted); text-align: center; padding: 30px 16px; font-size: .9em; }
+  #more {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    background: var(--kick); color: #000; font-weight: 700; border: 0; border-radius: 999px;
+    padding: 5px 14px; cursor: pointer; font-size: .85em; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.5);
+  }
+
+  /* Alt durum çubuğu */
+  footer {
+    display: flex; align-items: center; gap: 8px; padding: 5px 12px;
+    background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: .75em;
+  }
+  footer .dot.ok { background: var(--kick); }
+  footer .dot.wait { background: var(--warn); }
+  footer .dot.err { background: var(--live); }
+  footer .sp { flex: 1; }
+
+  /* Ayarlar */
+  #setup {
+    position: absolute; inset: 0; background: rgba(5,7,8,.92); display: none;
+    align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  #setup.show { display: flex; }
+  #setup form { width: 100%; max-width: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  #setup h2 { margin: 0 0 4px; font-size: 1.1em; }
+  #setup p { margin: 0 0 12px; color: var(--muted); font-size: .85em; }
+  #setup label { display: block; font-size: .8em; color: var(--muted); margin-bottom: 4px; }
+  #setup input {
+    width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit; outline: none;
+  }
+  #setup input:focus { border-color: var(--kick); }
+  #setup .row { display: flex; gap: 8px; margin-top: 12px; }
+  #setup button { flex: 1; padding: 9px; border-radius: 8px; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+  #setup .ok { background: var(--kick); color: #000; }
+  #setup .cancel { background: var(--panel2); color: var(--text); }
+  #setup .err { color: var(--live); font-size: .82em; margin-top: 8px; min-height: 1em; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="avatar" id="avatar">K</div>
+    <div class="who">
+      <div class="name"><span class="n" id="chName">Kick Panel</span><span class="live-badge" id="liveBadge">ÇEVRİMDIŞI</span></div>
+      <div class="title" id="chTitle">Kanal yükleniyor…</div>
+    </div>
+    <button class="icon-btn" id="btnSettings" title="Kanal ayarı">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="lbl"><span class="dot" id="viewDot"></span>İzleyici</div>
+      <div class="val" id="viewers">–</div>
+      <div class="sub" id="viewSub">Yayın kapalı</div>
+    </div>
+    <div class="stat">
+      <div class="lbl">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-10-9.2C.3 8.5 2.2 4 6.3 4c2.2 0 3.7 1.2 4.7 2.6h2C14 5.2 15.5 4 17.7 4 21.8 4 23.7 8.5 22 11.8 19.5 16.4 12 21 12 21z"/></svg>
+        Takipçi
+      </div>
+      <div class="val" id="followers">–</div>
+      <div class="sub" id="followSub">&nbsp;</div>
+    </div>
+  </div>
+
+  <div class="chat-wrap">
+    <div id="chat"><div class="empty" id="chatEmpty">Chat bekleniyor…</div></div>
+    <button id="more">Yeni mesajlar ↓</button>
+  </div>
+
+  <footer>
+    <span class="dot wait" id="connDot"></span>
+    <span id="connText">Bağlanıyor…</span>
+    <span class="sp"></span>
+    <span id="lastUpdate"></span>
+  </footer>
+</div>
+
+<div id="setup">
+  <form id="setupForm" autocomplete="off">
+    <h2>Kick kanalı</h2>
+    <p>Takip etmek istediğin Kick kullanıcı adını yaz (ör. <b>kick.com/</b><i>kullaniciadi</i>).</p>
+    <label for="slugInput">Kullanıcı adı</label>
+    <input id="slugInput" placeholder="kullaniciadi" spellcheck="false">
+    <div class="err" id="setupErr"></div>
+    <div class="row">
+      <button type="button" class="cancel" id="setupCancel">Vazgeç</button>
+      <button type="submit" class="ok">Kaydet</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Ayarlar ----------
+  const params = new URLSearchParams(location.search);
+  const STORE_KEY = 'kickPanel.kanal';
+  const POLL_MS = 20000;          // izleyici / takipçi yenileme aralığı
+  const MAX_MSG = 200;            // ekranda tutulacak en fazla chat satırı
+  const HISTORY_COUNT = 40;       // açılışta yüklenecek geçmiş mesaj
+  // Kick'in Pusher (chat) anahtarı. Kick değiştirirse URL'ye &pusher=ANAHTAR&cluster=us2 ekleyebilirsin.
+  const PUSHER_KEY = params.get('pusher') || '34bf7a0ff419a2a775b9';
+  const PUSHER_CLUSTER = params.get('cluster') || 'us2';
+
+  if (params.get('seffaf') === '1') document.body.classList.add('seffaf');
+  const fs = parseInt(params.get('yazi'), 10);
+  if (fs >= 10 && fs <= 32) document.documentElement.style.setProperty('--fs', fs + 'px');
+
+  const $ = id => document.getElementById(id);
+  const nf = new Intl.NumberFormat('tr-TR');
+  const fmt = n => (n == null || isNaN(n)) ? '–' : nf.format(n);
+
+  const cleanSlug = s => String(s || '').trim().toLowerCase()
+    .replace(/^https?:\/\//, '').replace(/^(www\.)?kick\.com\//, '')
+    .split(/[/?#]/)[0].replace(/[^a-z0-9_\-]/g, '');
+
+  let demo = params.get('demo') === '1';
+  const urlSlug = cleanSlug(params.get('kanal'));
+  let slug = urlSlug || cleanSlug(localStorage.getItem(STORE_KEY));
+
+  // ---------- Durum ----------
+  const st = {
+    channelId: null, chatroomId: null, username: null,
+    live: false, startTime: null, viewers: null, peak: 0,
+    followers: null, followersAtStart: null,
+    subBadges: [], pollTimer: null, uptimeTimer: null, ws: null, gen: 0,
+  };
+
+  // ---------- Yardımcılar ----------
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function getJSON(url, timeoutMs = 12000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctl.signal, cache: 'no-store' });
+      if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  function setConn(kind, text) {
+    $('connDot').className = 'dot ' + kind;
+    $('connText').textContent = text;
+  }
+
+  function bump(el) {
+    el.classList.add('bump');
+    clearTimeout(el._bt);
+    el._bt = setTimeout(() => el.classList.remove('bump'), 700);
+  }
+
+  function setNumber(el, n) {
+    const txt = fmt(n);
+    if (el.textContent !== txt) { if (el.textContent !== '–') bump(el); el.textContent = txt; }
+  }
+
+  function parseKickDate(s) {
+    if (!s) return null;
+    // "2026-12-13 06:07:02" (UTC) ya da ISO
+    const iso = /T/.test(s) ? s : s.replace(' ', 'T') + 'Z';
+    const d = new Date(iso);
+    return isNaN(d) ? null : d;
+  }
+
+  function uptime(from) {
+    let sec = Math.max(0, Math.floor((Date.now() - from.getTime()) / 1000));
+    const h = Math.floor(sec / 3600); sec %= 3600;
+    const m = Math.floor(sec / 60); const s = sec % 60;
+    return (h ? h + ':' : '') + String(m).padStart(h ? 2 : 1, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  const hhmm = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+  // ---------- Kanal / sayaçlar ----------
+  function renderChannel(j) {
+    const ls = j.livestream && j.livestream.is_live !== false ? j.livestream : null;
+    st.channelId = j.id;
+    st.chatroomId = j.chatroom && j.chatroom.id;
+    st.username = (j.user && j.user.username) || j.slug;
+    st.subBadges = (j.subscriber_badges || [])
+      .map(b => ({ months: b.months, src: b.badge_image && b.badge_image.src }))
+      .filter(b => b.src).sort((a, b) => a.months - b.months);
+
+    $('chName').textContent = st.username;
+    document.title = st.username + ' – Kick Panel';
+
+    const av = $('avatar');
+    const pic = j.user && j.user.profile_pic;
+    if (pic && av.dataset.src !== pic) {
+      av.dataset.src = pic;
+      av.innerHTML = '';
+      const img = new Image();
+      img.alt = '';
+      img.onerror = () => { av.textContent = st.username.charAt(0).toUpperCase(); };
+      img.src = pic;
+      av.appendChild(img);
+    } else if (!pic) {
+      av.textContent = st.username.charAt(0).toUpperCase();
+    }
+
+    const followers = parseInt(j.followers_count, 10);
+    if (!isNaN(followers)) {
+      if (st.followersAtStart == null) st.followersAtStart = followers;
+      updateFollowers(followers);
+    }
+
+    st.live = !!ls;
+    av.classList.toggle('live', st.live);
+    $('liveBadge').textContent = st.live ? 'CANLI' : 'ÇEVRİMDIŞI';
+    $('liveBadge').classList.toggle('on', st.live);
+    $('viewDot').classList.toggle('live', st.live);
+
+    if (ls) {
+      st.startTime = parseKickDate(ls.start_time || ls.created_at);
+      st.viewers = ls.viewer_count;
+      st.peak = Math.max(st.peak, ls.viewer_count || 0);
+      setNumber($('viewers'), ls.viewer_count);
+      $('chTitle').textContent = ls.session_title || 'Yayında';
+      $('chTitle').title = ls.session_title || '';
+    } else {
+      st.startTime = null;
+      st.viewers = null;
+      $('viewers').textContent = '0';
+      $('chTitle').textContent = 'Şu anda yayında değil';
+      $('chTitle').title = '';
+    }
+    renderViewSub();
+    $('lastUpdate').textContent = 'Güncellendi ' + hhmm(new Date());
+  }
+
+  function updateFollowers(n) {
+    st.followers = n;
+    setNumber($('followers'), n);
+    const diff = st.followersAtStart == null ? 0 : n - st.followersAtStart;
+    $('followSub').innerHTML = diff > 0
+      ? '<b>+' + fmt(diff) + '</b> panel açıldığından beri'
+      : 'Panel açıldığından beri +0';
+  }
+
+  function renderViewSub() {
+    if (!st.live) { $('viewSub').textContent = 'Yayın kapalı'; return; }
+    const parts = [];
+    if (st.startTime) parts.push('⏱ ' + uptime(st.startTime));
+    if (st.peak) parts.push('Zirve ' + fmt(st.peak));
+    $('viewSub').textContent = parts.join(' · ');
+  }
+
+  async function poll() {
+    const gen = st.gen;
+    try {
+      const j = await getJSON('https://kick.com/api/v2/channels/' + encodeURIComponent(slug));
+      if (gen !== st.gen) return;
+      renderChannel(j);
+      return j;
+    } catch (e) {
+      if (gen !== st.gen) return;
+      if (e.status === 404) throw e;
+      $('lastUpdate').textContent = 'Kick\'e ulaşılamadı, tekrar denenecek';
+      return null;
+    }
+  }
+
+  // ---------- Chat ----------
+  const chat = $('chat');
+  const more = $('more');
+  let stick = true;
+
+  chat.addEventListener('scroll', () => {
+    stick = chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
+    if (stick) more.style.display = 'none';
+  });
+  more.addEventListener('click', () => { stick = true; chat.scrollTop = chat.scrollHeight; more.style.display = 'none'; });
+
+  function append(node) {
+    const empty = $('chatEmpty');
+    if (empty) empty.remove();
+    chat.appendChild(node);
+    while (chat.children.length > MAX_MSG) chat.firstElementChild.remove();
+    if (stick) chat.scrollTop = chat.scrollHeight;
+    else more.style.display = 'block';
+  }
+
+  function sys(html, cls = '') {
+    const d = document.createElement('div');
+    d.className = 'sys ' + cls;
+    d.innerHTML = html;
+    append(d);
+  }
+
+  function renderContent(text) {
+    return esc(text).replace(/\[emote:(\d+):([^\]]*)\]/g,
+      (_, id, name) => '<img class="emote" src="https://files.kick.com/emotes/' + id + '/fullsize" alt="' + name + '" title="' + name + '">');
+  }
+
+  const BADGES = {
+    broadcaster: { bg: '#ff3b3b', t: 'Yayıncı', s: '★' },
+    moderator:   { bg: '#00c7ff', t: 'Moderatör', s: 'M' },
+    vip:         { bg: '#ff7ad9', t: 'VIP', s: 'V' },
+    og:          { bg: '#ffd400', t: 'OG', s: 'OG' },
+    founder:     { bg: '#ffb020', t: 'Kurucu', s: 'K' },
+    verified:    { bg: '#53fc18', t: 'Doğrulanmış', s: '✓' },
+    staff:       { bg: '#a970ff', t: 'Kick Ekibi', s: 'S' },
+    sub_gifter:  { bg: '#ff9f43', t: 'Abonelik hediye eden', s: 'H' },
+    subscriber:  { bg: '#53fc18', t: 'Abone', s: 'A' },
+    bot:         { bg: '#8b959b', t: 'Bot', s: 'B' },
+  };
+
+  function badgeHTML(badges) {
+    if (!badges || !badges.length) return '';
+    let out = '';
+    for (const b of badges) {
+      if (b.type === 'subscriber' && st.subBadges.length) {
+        let pick = st.subBadges[0];
+        for (const sb of st.subBadges) if (sb.months <= (b.count || 1)) pick = sb;
+        out += '<img src="' + esc(pick.src) + '" title="Abone (' + (b.count || 1) + ' ay)" alt="">';
+        continue;
+      }
+      const def = BADGES[b.type] || { bg: '#8b959b', t: b.text || b.type, s: (b.text || b.type || '?').charAt(0).toUpperCase() };
+      const title = def.t + (b.type === 'subscriber' && b.count ? ' (' + b.count + ' ay)' : '');
+      const fsz = def.s.length > 1 ? 'font-size:8px;' : '';
+      out += '<span style="background:' + def.bg + ';' + fsz + '" title="' + esc(title) + '">' + esc(def.s) + '</span>';
+    }
+    return '<span class="bd">' + out + '</span>';
+  }
+
+  function safeColor(c) { return /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#53fc18'; }
+
+  function renderMessage(m) {
+    if (!m || !m.sender) return;
+    let meta = m.metadata;
+    if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (_) { meta = null; } }
+    const d = document.createElement('div');
+    d.className = 'msg';
+    d.dataset.id = m.id;
+    d.dataset.user = (m.sender.slug || m.sender.username || '').toLowerCase();
+    const when = m.created_at ? new Date(m.created_at) : new Date();
+    const id = m.sender.identity || {};
+    let html = '';
+    if (m.type === 'reply' && meta && meta.original_sender) {
+      html += '<span class="reply">↪ @' + esc(meta.original_sender.username) + ': ' +
+        esc(meta.original_message && meta.original_message.content || '').replace(/\[emote:\d+:([^\]]*)\]/g, '$1') + '</span>';
+    }
+    html += '<span class="tm">' + (isNaN(when) ? '' : hhmm(when)) + '</span>' +
+      badgeHTML(id.badges) +
+      '<span class="u" style="color:' + safeColor(id.color) + '">' + esc(m.sender.username) + '</span>: ' +
+      '<span class="c">' + renderContent(m.content) + '</span>';
+    d.innerHTML = html;
+    if (st.username && new RegExp('@' + st.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(m.content || '')) d.classList.add('mention');
+    append(d);
+  }
+
+  async function loadHistory(gen) {
+    try {
+      const j = await getJSON('https://kick.com/api/v2/channels/' + st.channelId + '/messages');
+      if (gen !== st.gen) return;
+      const list = ((j.data && j.data.messages) || []).slice()
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+        .slice(-HISTORY_COUNT);
+      list.forEach(renderMessage);
+      if (list.length) sys('Önceki mesajlar yüklendi — canlı chat aşağıda akacak', 'gray');
+    } catch (_) { /* geçmiş alınamazsa sorun değil */ }
+  }
+
+  // ---------- Pusher (canlı chat) ----------
+  function connectChat(gen, attempt = 0) {
+    if (gen !== st.gen) return;
+    const url = 'wss://ws-' + PUSHER_CLUSTER + '.pusher.com/app/' + PUSHER_KEY + '?protocol=7&client=js&version=8.4.0&flash=false';
+    setConn('wait', attempt ? 'Chat\'e yeniden bağlanılıyor…' : 'Chat\'e bağlanılıyor…');
+    let ws;
+    try { ws = new WebSocket(url); } catch (e) { return retry(); }
+    st.ws = ws;
+    let lastMsg = Date.now();
+    let fatal = false;
+    let opened = false;
+    const watchdog = setInterval(() => {
+      const idle = Date.now() - lastMsg;
+      if (idle > 150000) { try { ws.close(); } catch (_) {} }
+      else if (idle > 60000 && ws.readyState === 1) ws.send(JSON.stringify({ event: 'pusher:ping', data: {} }));
+    }, 15000);
+
+    const sub = ch => ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: ch } }));
+
+    ws.onmessage = ev => {
+      lastMsg = Date.now();
+      let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+      let data = msg.data;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (_) {} }
+      switch (msg.event) {
+        case 'pusher:connection_established':
+          opened = true; attempt = 0;
+          sub('chatrooms.' + st.chatroomId + '.v2');
+          sub('chatrooms.' + st.chatroomId);
+          sub('chatroom_' + st.chatroomId);
+          sub('channel.' + st.channelId);
+          sub('channel_' + st.channelId);
+          setConn('ok', 'Chat bağlı');
+          return;
+        case 'pusher:ping':
+          ws.send(JSON.stringify({ event: 'pusher:pong', data: {} }));
+          return;
+        case 'pusher:error':
+          if (data && data.code >= 4000 && data.code < 4100) {
+            fatal = true;
+            setConn('err', 'Chat anahtarı geçersiz (Kick değiştirmiş olabilir)');
+          }
+          return;
+      }
+      handleEvent(msg.event, data || {});
+    };
+    ws.onclose = () => {
+      clearInterval(watchdog);
+      if (gen !== st.gen || fatal) return;
+      retry();
+    };
+    ws.onerror = () => { /* onclose ardından gelir */ };
+
+    function retry() {
+      const wait = Math.min(30000, 1000 * Math.pow(2, attempt));
+      setConn('err', 'Chat bağlantısı koptu, ' + Math.round(wait / 1000) + ' sn içinde tekrar denenecek');
+      setTimeout(() => connectChat(gen, opened ? 0 : attempt + 1), wait);
+    }
+  }
+
+  function handleEvent(name, d) {
+    const ev = name.replace(/^App\\Events\\/, '');
+    switch (ev) {
+      case 'ChatMessageEvent':
+        renderMessage(d);
+        break;
+      case 'MessageDeletedEvent': {
+        const id = d.message && d.message.id;
+        const el = id && chat.querySelector('.msg[data-id="' + CSS.escape(id) + '"]');
+        if (el) el.classList.add('deleted');
+        break;
+      }
+      case 'ChatroomClearEvent':
+        chat.innerHTML = '';
+        sys('Chat bir moderatör tarafından temizlendi', 'gray');
+        break;
+      case 'UserBannedEvent': {
+        const u = d.user && d.user.username;
+        if (!u) break;
+        chat.querySelectorAll('.msg[data-user="' + CSS.escape((d.user.slug || u).toLowerCase()) + '"]').forEach(e => e.classList.add('deleted'));
+        sys('🚫 <b>' + esc(u) + '</b> ' + (d.permanent ? 'kalıcı olarak yasaklandı' : 'susturuldu' + (d.duration ? ' (' + d.duration + ' dk)' : '')), 'gray');
+        break;
+      }
+      case 'SubscriptionEvent':
+        sys('⭐ <b>' + esc(d.username) + '</b> abone oldu' + (d.months > 1 ? ' (' + d.months + '. ay)' : '') + '!');
+        break;
+      case 'GiftedSubscriptionsEvent': {
+        const n = d.gifted_total || (d.gifted_usernames || []).length;
+        if (d.chunk_details && d.chunk_details.chunk_index > 0) break;
+        sys('🎁 <b>' + esc(d.gifter_username || 'Anonim') + '</b> ' + n + ' abonelik hediye etti!', 'gold');
+        break;
+      }
+      case 'StreamHostedEvent':
+        sys('🚀 <b>' + esc(d.user && d.user.username || d.host_username) + '</b> ' +
+          fmt(d.message && d.message.numberOfViewers || d.number_viewers || 0) + ' izleyiciyle kanala geldi (raid)!', 'gold');
+        break;
+      case 'KicksGifted': {
+        const who = (d.sender && d.sender.username) || d.username || 'Biri';
+        const amt = (d.gift && d.gift.amount) || d.amount;
+        sys('💚 <b>' + esc(who) + '</b> ' + (amt ? fmt(amt) + ' Kicks ' : 'Kicks ') + 'gönderdi' +
+          (d.message ? ': ' + renderContent(d.message) : ''), 'gold');
+        break;
+      }
+      case 'RewardRedeemedEvent':
+        sys('🎯 <b>' + esc(d.username) + '</b> “' + esc(d.reward_title) + '” ödülünü aldı' +
+          (d.user_input ? ': ' + esc(d.user_input) : ''));
+        break;
+      case 'FollowersUpdated': {
+        const n = parseInt(d.followersCount ?? d.followers_count, 10);
+        if (!isNaN(n)) updateFollowers(n);
+        break;
+      }
+      case 'StreamerIsLive':
+        sys('🔴 Yayın başladı!', 'gold');
+        poll();
+        break;
+      case 'StopStreamBroadcast':
+        sys('⚫ Yayın sona erdi', 'gray');
+        poll();
+        break;
+      case 'LivestreamUpdated':
+        if (d.livestream && d.livestream.session_title) $('chTitle').textContent = d.livestream.session_title;
+        break;
+    }
+  }
+
+  // ---------- Demo modu (?demo=1) ----------
+  // Kick'e bağlanmadan sahte verilerle çalışır: ekran görüntüsü almak ve görünümü denemek için.
+  function startDemo(gen) {
+    const startedAt = new Date(Date.now() - (1 * 3600 + 23 * 60 + 41) * 1000);
+    const channel = {
+      id: 0, slug: 'demokanal', followers_count: '12840', subscriber_badges: [], chatroom: { id: 0 },
+      user: { username: 'DemoKanal', profile_pic: null },
+      livestream: { is_live: true, viewer_count: 1284, session_title: 'Demo yayın — panel önizlemesi', start_time: startedAt.toISOString() },
+    };
+    renderChannel(channel);
+    setConn('ok', 'Demo modu (sahte veriler)');
+    st.uptimeTimer = setInterval(renderViewSub, 1000);
+
+    const users = [
+      { username: 'DemoKanal', color: '#53FC18', badges: [{ type: 'broadcaster' }] },
+      { username: 'mod_ayse', color: '#00C7FF', badges: [{ type: 'moderator' }, { type: 'subscriber', count: 14 }] },
+      { username: 'KeremTR', color: '#FF7AD9', badges: [{ type: 'vip' }] },
+      { username: 'gece_kusu', color: '#FFB020', badges: [{ type: 'subscriber', count: 3 }] },
+      { username: 'pixelcan', color: '#A970FF', badges: [] },
+      { username: 'zeynep_oyunda', color: '#FF5C5C', badges: [{ type: 'og' }, { type: 'subscriber', count: 26 }] },
+      { username: 'murat1903', color: '#4FD1C5', badges: [] },
+      { username: 'ChatBot', color: '#8B959B', badges: [{ type: 'bot' }] },
+    ];
+    const lines = [
+      'Selam herkese 👋', 'bu oyunu ne zamandır bekliyordum', 'GG', 'efsane hareketti o', 'hahahaha',
+      'takip ettim, kolay gelsin', 'bir sonraki bölümü de oynar mısın?', 'müzik ne?', 'o köşeden geldi dikkat et',
+      'iyi yayınlar 🙌', 'bugünkü skin çok güzel', 'clip alın bunu', 'abi o tuşu yanlış atamışsın galiba',
+    ];
+    let n = 0;
+    const say = (u, text, minsAgo = 0) => renderMessage({
+      id: 'demo-' + (++n), type: 'message', content: text, created_at: new Date(Date.now() - minsAgo * 60000).toISOString(),
+      sender: { username: u.username, slug: u.username.toLowerCase(), identity: { color: u.color, badges: u.badges } },
+    });
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const viewers = users.slice(1, -1);
+    const intro = [
+      [4, 'Selam herkese 👋'], [0, 'hoş geldin pixelcan!'], [3, 'bu oyunu ne zamandır bekliyordum'],
+      [6, '!komutlar'], [7, 'Komutlar: !discord !kurallar !sosyal'], [5, 'efsane hareketti o'],
+      [2, '@DemoKanal ses biraz düşük geliyor'], [0, 'şimdi nasıl, düzeldi mi?'], [2, 'tamamdır şimdi iyi'],
+    ];
+    intro.forEach(([u, t], i) => say(users[u], t, intro.length - i));
+    handleEvent('App\\Events\\SubscriptionEvent', { username: 'gece_kusu', months: 3 });
+    say(users[1], 'hoş geldiniz, kurallar için !kurallar yazın');
+    handleEvent('GiftedSubscriptionsEvent', { gifter_username: 'zeynep_oyunda', gifted_total: 5 });
+    say(users[0], 'teşekkürler zeynep! 💚');
+    handleEvent('App\\Events\\StreamHostedEvent', { user: { username: 'baskaYayinci' }, message: { numberOfViewers: 214 } });
+
+    let followers = 12840;
+    const tick = setInterval(() => {
+      if (gen !== st.gen) return clearInterval(tick);
+      say(pick(viewers), pick(lines));
+      if (Math.random() < 0.25) {
+        const v = Math.max(50, (st.viewers || 1284) + Math.round((Math.random() - 0.45) * 40));
+        st.viewers = v; st.peak = Math.max(st.peak, v);
+        setNumber($('viewers'), v); renderViewSub();
+      }
+      if (Math.random() < 0.12) updateFollowers(++followers);
+    }, 1600);
+  }
+
+  // ---------- Başlatma ----------
+  async function start() {
+    const gen = ++st.gen;
+    clearInterval(st.pollTimer); clearInterval(st.uptimeTimer);
+    if (st.ws) { try { st.ws.close(); } catch (_) {} st.ws = null; }
+    Object.assign(st, { channelId: null, chatroomId: null, followersAtStart: null, peak: 0 });
+    chat.innerHTML = '<div class="empty" id="chatEmpty">Chat bekleniyor…</div>';
+
+    if (demo) { startDemo(gen); return; }
+
+    if (!slug) {
+      $('chTitle').textContent = 'Kanal seçilmedi';
+      setConn('wait', 'Kanal bekleniyor');
+      openSetup();
+      return;
+    }
+
+    $('chName').textContent = slug;
+    $('chTitle').textContent = 'Kanal yükleniyor…';
+    setConn('wait', 'Kanal bilgisi alınıyor…');
+
+    let j = null;
+    for (let i = 0; gen === st.gen; i++) {
+      try { j = await poll(); }
+      catch (e) {
+        if (e.status === 404) {
+          $('chTitle').textContent = '“' + slug + '” adlı kanal bulunamadı';
+          setConn('err', 'Kanal bulunamadı');
+          openSetup('“' + slug + '” adlı bir Kick kanalı bulunamadı.');
+          return;
+        }
+      }
+      if (j) break;
+      setConn('err', 'Kick\'e ulaşılamadı, tekrar deneniyor…');
+      await new Promise(r => setTimeout(r, Math.min(30000, 3000 * (i + 1))));
+    }
+    if (gen !== st.gen) return;
+
+    st.pollTimer = setInterval(poll, POLL_MS);
+    st.uptimeTimer = setInterval(renderViewSub, 1000);
+    await loadHistory(gen);
+    connectChat(gen);
+  }
+
+  // ---------- Ayar penceresi ----------
+  function openSetup(err) {
+    $('slugInput').value = slug || '';
+    $('setupErr').textContent = err || '';
+    $('setupCancel').style.display = slug && !err ? '' : 'none';
+    $('setup').classList.add('show');
+    setTimeout(() => $('slugInput').focus(), 50);
+  }
+  $('btnSettings').addEventListener('click', () => openSetup());
+  $('setupCancel').addEventListener('click', () => $('setup').classList.remove('show'));
+  $('setupForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = cleanSlug($('slugInput').value);
+    if (!v) { $('setupErr').textContent = 'Geçerli bir kullanıcı adı yaz.'; return; }
+    localStorage.setItem(STORE_KEY, v);
+    $('setup').classList.remove('show');
+    if (urlSlug && urlSlug !== v) {
+      // URL'deki ?kanal= değerini de güncelle ki yenilemede geri dönmesin
+      params.set('kanal', v);
+      try { history.replaceState(null, '', location.pathname + '?' + params.toString()); } catch (_) {}
+    }
+    slug = v;
+    demo = false;
+    start();
+  });
+
+  start();
+})();
+</script>
+</body>
+</html>
