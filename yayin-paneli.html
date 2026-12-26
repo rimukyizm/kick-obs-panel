@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<!--
+  Yayın Paneli
+  Kick, Twitch, YouTube ve TikTok canlı yayınları için OBS paneli.
+  Kurulum ve ayarlar için README.md dosyasına bakın. MIT Lisansı.
+  Bu platformlarla resmi bir bağlantısı yoktur; herkese açık web uç noktalarını kullanır.
+-->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Yayın Paneli</title>
+<style>
+  :root { --fs: 14px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: var(--zemin); color: var(--yazi);
+    font: var(--fs)/1.45 var(--font);
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- Platform renkleri ve yazı tipleri ---------- */
+  body[data-p="secim"] {
+    --zemin: #202225; --yazi: #fff; --soluk: #b4b8bf; --vurgu: #fff;
+    --font: "Segoe UI", system-ui, sans-serif;
+  }
+  body[data-p="kick"] {
+    --zemin: #0b0e0f; --yuzey: #171c1f; --cizgi: #2a3237; --yazi: #eef2f3; --soluk: #93a0a7;
+    --vurgu: #53fc18; --vurgu-yazi: #061000; --canli: #ff4040; --iyi: #53fc18;
+    --font: "Segoe UI", system-ui, sans-serif; --baslik: Bahnschrift, "Arial Narrow", sans-serif;
+  }
+  body[data-p="twitch"] {
+    --zemin: #1b1426; --yuzey: #2a1f3b; --cizgi: #3d2f54; --yazi: #f3eefb; --soluk: #ad9fc4;
+    --vurgu: #a970ff; --vurgu-yazi: #14002e; --canli: #ff5c6c; --iyi: #5fe3b0;
+    --font: "Trebuchet MS", "Segoe UI", sans-serif; --baslik: "Trebuchet MS", "Segoe UI", sans-serif;
+  }
+  body[data-p="youtube"] {
+    --zemin: #0f0f0f; --yuzey: #272727; --cizgi: #333; --yazi: #f1f1f1; --soluk: #aaa;
+    --vurgu: #ff0033; --vurgu-yazi: #fff; --canli: #ff0033; --iyi: #2ba640;
+    --font: Roboto, Arial, sans-serif; --baslik: Roboto, Arial, sans-serif;
+  }
+  body[data-p="tiktok"] {
+    --zemin: #000; --yuzey: #1c1c1e; --cizgi: #2f2f33; --yazi: #fff; --soluk: #a3a3ab;
+    --vurgu: #fe2c55; --vurgu-yazi: #fff; --canli: #fe2c55; --iyi: #25f4ee;
+    --font: "Segoe UI", system-ui, sans-serif; --baslik: "Segoe UI Black", "Segoe UI", sans-serif;
+  }
+  body.seffaf { background: transparent; }
+
+  /* ---------- Platform seçimi ---------- */
+  #secim { height: 100%; display: flex; flex-direction: column; overflow-y: auto; }
+  #secim h1 { margin: 0; padding: 14px 16px 12px; font-size: 1.15em; font-weight: 600; }
+  .bant {
+    flex: 1 1 0; min-height: 76px; width: 100%; border: 0; padding: 12px 16px; text-align: left;
+    display: flex; align-items: center; gap: 14px; transition: flex-grow .22s ease-out;
+  }
+  .bant:hover, .bant:focus-visible { flex-grow: 1.6; }
+  .bant:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+  .bant svg { width: 38px; height: 38px; flex: none; }
+  .bant .ad { display: block; font-size: 1.9em; line-height: 1.1; }
+  .bant .kayit { display: block; font-size: .85em; opacity: .85; overflow-wrap: anywhere; }
+  .bant.kick { background: #53fc18; color: #061000; }
+  .bant.kick .ad { font-family: Bahnschrift, "Arial Narrow", sans-serif; font-weight: 700; font-stretch: 75%; }
+  .bant.twitch { background: #9146ff; color: #fff; }
+  .bant.twitch .ad { font-family: "Trebuchet MS", sans-serif; font-weight: 700; }
+  .bant.youtube { background: #fff; color: #0f0f0f; }
+  .bant.youtube .ad { font-family: Roboto, Arial, sans-serif; font-weight: 700; letter-spacing: -.04em; }
+  .bant.tiktok { background: #000; color: #fff; }
+  .bant.tiktok .ad { font-family: "Segoe UI Black", "Segoe UI", sans-serif; font-weight: 900; text-shadow: -1.5px -1px 0 #25f4ee, 1.5px 1px 0 #fe2c55; }
+
+  /* ---------- Link girişi ---------- */
+  #giris { height: 100%; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; }
+  #giris form { width: 100%; max-width: 420px; margin: auto; }
+  #giris h2 { margin: 0 0 14px; font: 700 1.6em/1.15 var(--baslik); }
+  #giris label { display: block; margin-bottom: 6px; }
+  #giris input {
+    width: 100%; padding: 11px 12px; border: 2px solid var(--cizgi); background: var(--yuzey); outline: none;
+    border-radius: var(--kose, 8px);
+  }
+  #giris input:focus { border-color: var(--vurgu); }
+  #giris .ornek { margin: 8px 0 0; color: var(--soluk); font-size: .86em; }
+  #giris .ornek span { display: block; overflow-wrap: anywhere; }
+  #giris .hata { margin: 10px 0 0; font-size: .92em; color: #ff9a9a; }
+  #giris .sira { display: flex; gap: 8px; margin-top: 16px; }
+  .dugme { border: 0; padding: 10px 16px; font-weight: 700; border-radius: var(--kose, 8px); background: var(--yuzey); }
+  .dugme.ana { flex: 1; background: var(--vurgu); color: var(--vurgu-yazi); }
+  #giris .geri { align-self: flex-start; background: none; border: 0; padding: 4px 0; color: var(--soluk); text-decoration: underline; text-underline-offset: 3px; }
+  #giris .geri:hover { color: var(--yazi); }
+  body[data-p="kick"] { --kose: 0; }
+  body[data-p="youtube"] { --kose: 20px; }
+  body[data-p="tiktok"] { --kose: 6px; }
+
+  /* ---------- Panel: ortak parçalar ---------- */
+  #panel { height: 100%; display: flex; flex-direction: column; }
+  .kirp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .avatar {
+    flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--yuzey);
+    display: grid; place-items: center; font-weight: 700;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ayar { flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: inherit; opacity: .75; border-radius: 6px; }
+  .ayar:hover { opacity: 1; background: rgba(255,255,255,.12); }
+  .sayi { font-variant-numeric: tabular-nums; }
+  .durum-rozet { font-weight: 700; }
+
+  .chat-kap { position: relative; flex: 1; min-height: 0; }
+  #chat { height: 100%; overflow-y: auto; padding: 6px 0 10px; scrollbar-width: thin; scrollbar-color: var(--cizgi) transparent; }
+  .msg { padding: 3px 12px; overflow-wrap: anywhere; }
+  .msg:hover { background: rgba(255,255,255,.04); }
+  .msg .tm { color: var(--soluk); font-size: .76em; margin-right: 5px; font-variant-numeric: tabular-nums; }
+  .msg .u { font-weight: 700; }
+  .msg .bd { display: inline-flex; gap: 2px; margin-right: 4px; vertical-align: -2px; }
+  .msg .bd > * { width: 16px; height: 16px; border-radius: 3px; font-size: 10px; line-height: 16px; text-align: center; font-weight: 800; color: #000; }
+  .msg .bd img { object-fit: contain; }
+  .msg .reply { display: block; color: var(--soluk); font-size: .8em; }
+  .msg img.emote { height: 1.75em; vertical-align: middle; margin: -.25em 1px; }
+  .msg.silindi .c { opacity: .45; text-decoration: line-through; }
+  .msg.bahis { background: color-mix(in srgb, var(--vurgu) 16%, transparent); }
+  .sys { margin: 5px 12px; padding: 7px 10px; font-size: .93em; background: color-mix(in srgb, var(--vurgu) 18%, var(--zemin)); border-radius: var(--kose, 8px); overflow-wrap: anywhere; }
+  .sys.sakin { background: none; color: var(--soluk); padding: 2px 0; }
+  .sys img.emote { height: 1.6em; vertical-align: middle; }
+  .bos { color: var(--soluk); padding: 28px 18px; max-width: 46ch; margin: 0 auto; }
+  .bos b { display: block; color: var(--yazi); font-size: 1.1em; margin-bottom: 4px; }
+  .bos ol { margin: 8px 0 0; padding-left: 20px; }
+  .bos code { font-family: Consolas, monospace; color: var(--yazi); }
+  #yeni {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); border: 0; border-radius: 999px;
+    background: var(--vurgu); color: var(--vurgu-yazi); font-weight: 700; padding: 6px 14px; font-size: .88em;
+  }
+  .alt { display: flex; align-items: center; gap: 7px; padding: 5px 12px; color: var(--soluk); font-size: .8em; border-top: 1px solid var(--cizgi); }
+  .alt i { width: 8px; height: 8px; border-radius: 50%; background: #ffb020; flex: none; }
+  .alt i.iyi { background: var(--iyi); }
+  .alt i.kotu { background: #ff5c5c; }
+
+  /* ---------- Kick: köşeli bloklar ---------- */
+  .kick-ust { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  .kick-ust .avatar { border-radius: 0; color: var(--vurgu); }
+  .kick-ust .kim { flex: 1; min-width: 0; }
+  .kick-ust .isim { display: flex; align-items: center; gap: 8px; font: 700 1.2em/1.2 var(--baslik); }
+  .kick-ust .durum-rozet { flex: none; font: 700 12px/1.5 var(--baslik); padding: 0 6px; background: var(--yuzey); color: var(--soluk); }
+  .kick-ust .baslik { color: var(--soluk); font-size: .86em; }
+  .kick-sayac { display: grid; grid-template-columns: 1.25fr 1fr; }
+  .kick-sayac > div { padding: 8px 12px 10px; min-width: 0; background: var(--yuzey); }
+  .kick-sayac .etiket { font-size: .86em; }
+  .kick-sayac .sayi { font: 700 2.3em/1.05 var(--baslik); font-stretch: 80%; font-variant-numeric: tabular-nums; }
+  .kick-sayac .ek { font-size: .8em; color: var(--soluk); min-height: 1.45em; }
+  .kick-sayac .ek span + span { margin-left: 8px; }
+  .kick .canli .kick-ust .durum-rozet { background: #d81f1f; color: #fff; }
+  .kick .canli .kick-sayac .izl { background: var(--vurgu); color: var(--vurgu-yazi); }
+  .kick .canli .kick-sayac .izl .ek { color: #143d04; }
+
+  /* ---------- Twitch: konuşma balonu ---------- */
+  .tw-balon { position: relative; margin: 10px 10px 16px; padding: 12px; background: #7a2ff2; color: #fff; border-radius: 10px 10px 10px 0; }
+  .tw-balon::after { content: ""; position: absolute; left: 0; top: 100%; border: solid transparent; border-width: 0 16px 12px 0; border-top: 12px solid #7a2ff2; border-bottom: 0; }
+  .tw-ust { display: flex; gap: 10px; align-items: center; }
+  .tw-ust .avatar { width: 46px; height: 46px; background: #4b1a9c; }
+  .tw-ust .kim { flex: 1; min-width: 0; }
+  .tw-ust .isim { font: 700 1.35em/1.15 var(--baslik); }
+  .tw-ust .oyun { font-size: .88em; color: #e6d8ff; }
+  .tw-balon .baslik { margin: 8px 0 10px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tw-satir { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+  .tw-satir b { font-size: 1.3em; }
+  .tw-satir .durum-rozet { border-radius: 4px; padding: 1px 7px; background: #4b1a9c; font-size: .9em; }
+  .twitch .canli .tw-satir .durum-rozet { background: #eb0400; }
+  .twitch .msg { padding: 4px 12px; }
+  .twitch .alt { border-top: 0; }
+
+  /* ---------- YouTube: oynatıcı ---------- */
+  .yt-oynatici { position: relative; flex: none; height: min(56.25vw, 34vh); min-height: 92px; background: #272727 center/cover no-repeat; display: flex; flex-direction: column; justify-content: space-between; }
+  .yt-oynatici::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,0) 35%, rgba(0,0,0,.85)); }
+  .yt-oynatici > * { position: relative; }
+  .yt-oynatici .ayar { align-self: flex-end; margin: 6px; background: rgba(0,0,0,.55); opacity: 1; border-radius: 50%; }
+  .yt-cubuk { padding: 0 12px 8px; }
+  .yt-cubuk .hat { height: 3px; background: #777; margin-bottom: 7px; position: relative; }
+  .youtube .canli .yt-cubuk .hat { background: var(--vurgu); }
+  .youtube .canli .yt-cubuk .hat::after { content: ""; position: absolute; right: 0; top: -4.5px; width: 12px; height: 12px; border-radius: 50%; background: var(--vurgu); }
+  .yt-cubuk .satir { display: flex; align-items: baseline; gap: 10px; color: #fff; }
+  .yt-cubuk .izl { margin-left: auto; }
+  .yt-cubuk .izl b { font-size: 1.5em; line-height: 1; }
+  .yt-cubuk .durum-rozet { background: #555; border-radius: 4px; padding: 0 6px; font-size: .88em; }
+  .youtube .canli .yt-cubuk .durum-rozet { background: #d6002b; }
+  .yt-bilgi { padding: 10px 12px; border-bottom: 1px solid var(--cizgi); }
+  .yt-bilgi .baslik { font-weight: 700; font-size: 1.08em; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .yt-kanal { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .yt-kanal .avatar { width: 34px; height: 34px; }
+  .yt-kanal .kim { flex: 1; min-width: 0; line-height: 1.3; }
+  .yt-kanal .abone { color: var(--soluk); font-size: .86em; }
+  .yt-kanal .zirve { flex: none; background: var(--yuzey); border-radius: 18px; padding: 6px 12px; font-size: .88em; }
+  .yt-kanal .zirve:empty { display: none; }
+  .youtube .msg { display: flex; gap: 10px; padding: 5px 12px; }
+  .youtube .msg .av { width: 24px; height: 24px; border-radius: 50%; flex: none; background: var(--yuzey); }
+  .youtube .msg span.av { display: grid; place-items: center; font-size: .85em; }
+  .youtube .msg .u { font-weight: 500; font-size: .93em; margin-right: 6px; }
+  .youtube .msg .u.sahip { background: #ffd600; color: #0f0f0f; border-radius: 3px; padding: 1px 5px; }
+  .youtube .msg img.emote { height: 1.6em; }
+  .yt-super { margin: 6px 12px; border-radius: 6px; overflow: hidden; color: #fff; }
+  .yt-super .ust { padding: 7px 10px; font-weight: 700; background: rgba(0,0,0,.22); }
+  .yt-super .c { padding: 7px 10px; }
+  .yt-super img.emote { height: 1.6em; vertical-align: middle; }
+  .youtube .sys { background: #0b5c2c; }
+  .youtube .sys.sakin { background: none; }
+
+  /* ---------- TikTok: ortada dev sayı ---------- */
+  .tt-ust { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
+  .tt-ust .durum-rozet { border-radius: 4px; padding: 2px 8px; background: var(--yuzey); font-size: .9em; }
+  .tiktok .canli .tt-ust .durum-rozet { background: #e0193f; color: #fff; }
+  .tt-ust .ayar { margin-left: auto; }
+  .tt-orta { text-align: center; padding: 0 14px; }
+  .tt-orta .avatar { width: 66px; height: 66px; margin: 0 auto 6px; overflow: visible; font-size: 1.6em; }
+  .tt-orta .avatar img { border-radius: 50%; }
+  .tiktok .canli .tt-orta .avatar { box-shadow: -3px -2px 0 #25f4ee, 3px 2px 0 #fe2c55; }
+  .tt-orta .isim { font-weight: 700; font-size: 1.1em; }
+  .tt-orta .baslik { color: var(--soluk); font-size: .9em; }
+  .tt-dev { font: 900 clamp(2.9em, 19vw, 5.4em)/1.05 var(--baslik); letter-spacing: -.03em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tiktok .canli .tt-dev { text-shadow: -.035em -.02em 0 #25f4ee, .035em .02em 0 #fe2c55; }
+  .tt-cizgi { position: relative; margin: 6px 14px 0; height: 52px; }
+  .tt-cizgi svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .tt-cizgi .ipucu { position: absolute; bottom: 100%; transform: translateX(-50%); background: var(--yuzey); padding: 3px 8px; border-radius: 4px; font-size: .84em; white-space: nowrap; pointer-events: none; }
+  .tt-uclu { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 8px; text-align: center; border-bottom: 1px solid var(--cizgi); }
+  .tt-uclu b { display: block; font-size: 1.2em; }
+  .tt-uclu span { color: var(--soluk); font-size: .82em; }
+  .tiktok .sys { display: table; max-width: calc(100% - 24px); background: var(--yuzey); border-radius: 16px; padding: 6px 12px; }
+  .tiktok .sys.sakin { padding: 6px 12px; }
+  .tiktok .alt { border-top: 0; }
+  @media (max-height: 520px) { .tt-orta .avatar, .tt-cizgi { display: none; } .yt-kanal { display: none; } }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body data-p="secim">
+<div id="kok"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ================= Ayarlar =================
+  const params = new URLSearchParams(location.search);
+  const EN_FAZLA_SATIR = 200;
+  const GECMIS = 40;
+  const YARDIMCI = 'http://127.0.0.1:' + (parseInt(params.get('port'), 10) || 47821);
+  // Kick'in Pusher (chat) anahtarı. Kick değiştirirse URL'ye &pusher=ANAHTAR&cluster=us2 eklenebilir.
+  const PUSHER_KEY = params.get('pusher') || '34bf7a0ff419a2a775b9';
+  const PUSHER_CLUSTER = params.get('cluster') || 'us2';
+  // Twitch'in kendi web sitesinin herkese açık istemci kimliği
+  const TWITCH_ISTEMCI = 'kimne78kx3ncx6brgo4mv6wki5h1ko';
+
+  if (params.get('seffaf') === '1') document.body.classList.add('seffaf');
+  const fs = parseInt(params.get('yazi'), 10);
+  if (fs >= 10 && fs <= 32) document.documentElement.style.setProperty('--fs', fs + 'px');
+
+  const DEPO = 'yayinPaneli.';
+  const oku = k => { try { return localStorage.getItem(DEPO + k) || ''; } catch (_) { return ''; } };
+  const yaz = (k, v) => { try { localStorage.setItem(DEPO + k, v); } catch (_) {} };
+
+  // ================= Yardımcı işlevler =================
+  const kok = document.getElementById('kok');
+  kok.style.height = '100%';
+  const $ = s => kok.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = new Intl.NumberFormat('tr-TR');
+  const fmt = n => (n == null || isNaN(n)) ? '–' : nf.format(n);
+  const kisa = n => n == null || isNaN(n) ? '–' : n < 100000 ? nf.format(n)
+    : new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  const ssdd = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const bekle = ms => new Promise(r => setTimeout(r, ms));
+  const guvenliURL = u => /^https:\/\//.test(u || '') ? u : (/^\/\//.test(u || '') ? 'https:' + u : '');
+  const emoteHTML = (src, ad) => '<img class="emote" src="' + esc(guvenliURL(src)) + '" alt="' + esc(ad) + '" title="' + esc(ad) + '">';
+
+  function sure(bas) {
+    let s = Math.max(0, Math.floor((Date.now() - bas.getTime()) / 1000));
+    const g = Math.floor(s / 86400); s %= 86400;
+    const h = Math.floor(s / 3600); s %= 3600;
+    const m = Math.floor(s / 60);
+    return (g ? g + ' gün ' : '') + (h || g ? h + ':' : '') + String(m).padStart(h || g ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  // Koyu zeminde okunmayan kullanıcı renklerini açar
+  function okunur(renk) {
+    const m = /^#([0-9a-f]{6})$/i.exec(renk || '');
+    if (!m) return 'var(--vurgu)';
+    let [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+    for (let i = 0; i < 12 && (0.299 * r + 0.587 * g + 0.114 * b) < 125; i++) [r, g, b] = [r, g, b].map(v => Math.round(v + (255 - v) * 0.15));
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  class Hata extends Error { constructor(tur, mesaj) { super(mesaj || tur); this.tur = tur; } }
+
+  async function istek(url, ayar = {}, ms = 20000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal, ...ayar }); return { r, metin: await r.text() }; }
+    finally { clearTimeout(t); }
+  }
+  async function getJSON(url, ayar) {
+    const { r, metin } = await istek(url, ayar);
+    if (r.status === 404) throw new Hata('yok');
+    if (!r.ok) throw new Hata('ag', 'HTTP ' + r.status);
+    return JSON.parse(metin);
+  }
+
+  // YouTube ve TikTok'a yerel yardımcı üzerinden gider
+  async function yardimciVar() {
+    try { const { r } = await istek(YARDIMCI + '/durum', {}, 3000); return r.ok; } catch (_) { return false; }
+  }
+  async function al(url, govde) {
+    let c;
+    try { c = await istek(YARDIMCI + '/al?u=' + encodeURIComponent(url), govde ? { method: 'POST', body: JSON.stringify(govde) } : {}, 25000); }
+    catch (e) { throw new Hata(await yardimciVar() ? 'ag' : 'yardimci'); }
+    if (c.r.status === 404) throw new Hata('yok');
+    if (!c.r.ok) throw new Hata('ag', 'HTTP ' + c.r.status);
+    return { metin: c.metin, son: c.r.headers.get('X-Son-Adres') || url };
+  }
+
+  // Sayfa içindeki "ad = {...}" JSON'unu çıkarır
+  function jsonBul(html, ad) {
+    const re = new RegExp(ad + '(?:"\\])?\\s*=\\s*\\{', 'g');
+    const m = re.exec(html);
+    if (!m) return null;
+    const bas = re.lastIndex - 1;
+    let der = 0, str = false;
+    for (let i = bas; i < html.length; i++) {
+      const c = html.charCodeAt(i);
+      if (str) { if (c === 92) i++; else if (c === 34) str = false; continue; }
+      if (c === 34) str = true;
+      else if (c === 123) der++;
+      else if (c === 125 && --der === 0) { try { return JSON.parse(html.slice(bas, i + 1)); } catch (_) { return null; } }
+    }
+    return null;
+  }
+  function bul(o, anahtar) {
+    const yigin = [o];
+    while (yigin.length) {
+      const x = yigin.pop();
+      if (!x || typeof x !== 'object') continue;
+      if (Object.prototype.hasOwnProperty.call(x, anahtar)) return x[anahtar];
+      const v = Object.values(x);
+      for (let i = v.length - 1; i >= 0; i--) if (v[i] && typeof v[i] === 'object') yigin.push(v[i]);
+    }
+    return null;
+  }
+
+  // ================= Simgeler =================
+  const DISLI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>';
+  const AYAR = '<button class="ayar" data-ayar title="Linki veya platformu değiştir" aria-label="Linki veya platformu değiştir">' + DISLI + '</button>';
+  const SIMGE = {
+    kick: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 3h6v5h2V5.500h2.500V3H20v6h-2.500v2H15v2h2.500v2H20v6h-5.500v-2.500H12V16h-2v5H4z"/></svg>',
+    twitch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v11l-5 5h-3.500L8 22v-3H4z"/><path d="M10.500 7.500v5M15.500 7.500v5" stroke-linecap="round"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.500" width="22" height="15" rx="4.500" fill="#ff0033"/><path d="M10 8.700v6.600l5.700-3.300z" fill="#fff"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true"><g stroke="#25f4ee" transform="translate(-1 -.8)"><path d="M13 4v11.500a4 4 0 1 1-4-4M13 4c.5 3 2.500 4.500 5.500 4.700"/></g><g stroke="#fe2c55" transform="translate(1 .8)"><path d="M13 4v11.500a4 4 0 1 1-4-4M13 4c.5 3 2.500 4.500 5.500 4.700"/></g><path stroke="#fff" d="M13 4v11.500a4 4 0 1 1-4-4M13 4c.5 3 2.500 4.500 5.500 4.700"/></svg>',
+  };
+
+  // ================= Platform yerleşimleri =================
+  const CHAT = '<div class="chat-kap"><div id="chat" tabindex="0" aria-label="Sohbet"></div><button id="yeni" hidden>Yeni mesajlara in</button></div>';
+  const ALT = '<div class="alt"><i data-b="bagNokta"></i><span class="kirp" data-b="bag"></span></div>';
+  const YERLESIM = {
+    kick: `
+      <div class="kick-ust">
+        <div class="avatar" data-b="avatar"></div>
+        <div class="kim">
+          <div class="isim"><span class="kirp" data-b="isim"></span><span class="durum-rozet" data-b="durum"></span></div>
+          <div class="baslik kirp" data-b="baslik"></div>
+        </div>${AYAR}
+      </div>
+      <div class="kick-sayac">
+        <div class="izl"><div class="etiket">İzleyici</div><div class="sayi kirp" data-b="izleyici"></div><div class="ek kirp"><span data-b="sure"></span> <span data-b="zirve"></span></div></div>
+        <div><div class="etiket">Takipçi</div><div class="sayi kirp" data-b="takipci"></div><div class="ek kirp" data-b="yeniTakipci"></div></div>
+      </div>${CHAT}${ALT}`,
+    twitch: `
+      <div class="tw-balon">
+        <div class="tw-ust">
+          <div class="avatar" data-b="avatar"></div>
+          <div class="kim"><div class="isim kirp" data-b="isim"></div><div class="oyun kirp" data-b="kategori"></div></div>${AYAR}
+        </div>
+        <div class="baslik" data-b="baslik"></div>
+        <div class="tw-satir">
+          <span class="durum-rozet" data-b="durum"></span>
+          <span><b class="sayi" data-b="izleyici"></b> izleyici</span>
+          <span><b class="sayi" data-b="takipci"></b> takipçi</span>
+          <span class="sayi" data-b="sure"></span>
+          <span class="sayi" data-b="zirve"></span>
+          <span data-b="yeniTakipci"></span>
+        </div>
+      </div>${CHAT}${ALT}`,
+    youtube: `
+      <div class="yt-oynatici" data-b="kapak">${AYAR}
+        <div class="yt-cubuk"><div class="hat"></div>
+          <div class="satir"><span class="durum-rozet" data-b="durum"></span><span class="sayi" data-b="sure"></span><span class="izl"><b class="sayi" data-b="izleyici"></b> izliyor</span></div>
+        </div>
+      </div>
+      <div class="yt-bilgi">
+        <div class="baslik" data-b="baslik"></div>
+        <div class="yt-kanal"><div class="avatar" data-b="avatar"></div>
+          <div class="kim"><div class="kirp" data-b="isim"></div><div class="abone kirp" data-b="takipciMetin"></div></div>
+          <span class="zirve sayi" data-b="zirve"></span></div>
+      </div>${CHAT}${ALT}`,
+    tiktok: `
+      <div class="tt-ust"><span class="durum-rozet" data-b="durum"></span><span class="sayi" data-b="sure"></span>${AYAR}</div>
+      <div class="tt-orta">
+        <div class="avatar" data-b="avatar"></div>
+        <div class="isim kirp" data-b="isim"></div><div class="baslik kirp" data-b="baslik"></div>
+        <div class="tt-dev" data-b="izleyici"></div><div>kişi izliyor</div>
+      </div>
+      <div class="tt-cizgi" data-b="cizgi"></div>
+      <div class="tt-uclu">
+        <div><b class="sayi" data-b="takipciKisa"></b><span>takipçi</span></div>
+        <div><b class="sayi" data-b="toplam"></b><span>toplam izleyen</span></div>
+        <div><b class="sayi" data-b="yayinTakip"></b><span>yayında takip eden</span></div>
+      </div>${CHAT}${ALT}`,
+  };
+
+  // ================= Panel (ortak görünüm) =================
+  function panelAc(p) {
+    document.body.dataset.p = p;
+    kok.innerHTML = '<div id="panel" class="' + p + '" style="height:100%"><div class="ic" style="height:100%;display:flex;flex-direction:column">' + YERLESIM[p] + '</div></div>';
+    kok.querySelector('[data-ayar]').onclick = () => girisAc(p, { vazgec: true });
+    const ic = kok.querySelector('.ic');
+    const chat = $('#chat'), yeni = $('#yeni');
+    const zamanlar = new Set();
+    let kapali = false, yapisik = true, temizlik = [];
+    const d = { canli: null, bas: null, izleyici: null, zirve: 0, takipci: null, ilkTakipci: null, isim: '' };
+    const gecmis = [];   // izleyici çizgisi
+
+    const metin = (ad, t) => { const e = $('[data-b="' + ad + '"]'); if (e && e.textContent !== t) e.textContent = t; };
+
+    chat.addEventListener('scroll', () => {
+      yapisik = chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
+      if (yapisik) yeni.hidden = true;
+    });
+    yeni.onclick = () => { yapisik = true; chat.scrollTop = chat.scrollHeight; yeni.hidden = true; };
+
+    function ekle(el) {
+      const bos = chat.querySelector('.bos'); if (bos) bos.remove();
+      chat.appendChild(el);
+      while (chat.children.length > EN_FAZLA_SATIR) chat.firstElementChild.remove();
+      if (yapisik) chat.scrollTop = chat.scrollHeight; else yeni.hidden = false;
+    }
+
+    function cizgi() {
+      const kap = $('[data-b="cizgi"]'); if (!kap) return;
+      if (gecmis.length < 2) { kap.innerHTML = ''; return; }
+      const W = 300, H = 52, v = gecmis.map(g => g.v);
+      let lo = Math.min(...v), hi = Math.max(...v);
+      if (hi - lo < 4) { hi += 2; lo = Math.max(0, lo - 2); }
+      const x = i => i / (gecmis.length - 1) * W, y = n => H - 5 - (n - lo) / (hi - lo) * (H - 10);
+      const son = gecmis.length - 1;
+      kap.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Son ölçümlerde izleyici: en az ' + fmt(Math.min(...v)) + ', en çok ' + fmt(Math.max(...v)) + '">' +
+        '<path fill="none" stroke="#25f4ee" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" d="M' + v.map((n, i) => x(i).toFixed(1) + ' ' + y(n).toFixed(1)).join('L') + '"/></svg>' +
+        '<div style="position:absolute;right:-4px;top:' + (y(v[son]) - 4) + 'px;width:8px;height:8px;border-radius:50%;background:#25f4ee"></div><div class="ipucu" hidden></div>';
+      const ip = kap.querySelector('.ipucu');
+      kap.onmousemove = e => {
+        const r = kap.getBoundingClientRect();
+        const i = Math.max(0, Math.min(son, Math.round((e.clientX - r.left) / r.width * son)));
+        ip.hidden = false; ip.style.left = Math.min(r.width - 45, Math.max(45, i / son * r.width)) + 'px';
+        ip.textContent = ssdd(gecmis[i].t) + '  ' + fmt(gecmis[i].v) + ' izleyici';
+      };
+      kap.onmouseleave = () => { ip.hidden = true; };
+    }
+
+    const c = {
+      get acik() { return !kapali; },
+      d,
+      sonra(fn, ms) { const t = setTimeout(() => { zamanlar.delete(t); if (!kapali) fn(); }, ms); zamanlar.add(t); return t; },
+      temizlikte(fn) { temizlik.push(fn); },
+      kapat() { kapali = true; zamanlar.forEach(clearTimeout); clearInterval(saat); temizlik.forEach(f => { try { f(); } catch (_) {} }); },
+      bag(tur, t) { const e = $('[data-b="bagNokta"]'); if (e) e.className = tur; metin('bag', t); },
+
+      kanal(k) {
+        if ('isim' in k) { d.isim = k.isim; metin('isim', k.isim); document.title = k.isim + ' - Yayın Paneli'; }
+        if ('avatar' in k) {
+          const av = $('[data-b="avatar"]'), src = guvenliURL(k.avatar);
+          if (av && av.dataset.src !== src) {
+            av.dataset.src = src; av.textContent = (d.isim || '?').charAt(0).toLocaleUpperCase('tr');
+            if (src) { const im = new Image(); im.alt = ''; im.onload = () => av.replaceChildren(im); im.src = src; }
+          }
+        }
+        if ('takipci' in k && k.takipci != null) {
+          const once = d.takipci; d.takipci = k.takipci;
+          if (d.ilkTakipci == null) d.ilkTakipci = k.takipci;
+          metin('takipci', fmt(k.takipci)); metin('takipciKisa', kisa(k.takipci));
+          const f = k.takipci - d.ilkTakipci;
+          metin('yeniTakipci', f > 0 ? '+' + fmt(f) + ' yeni' : '');
+          if (p === 'tiktok' && once != null && k.takipci > once && d.canli) c.olay('<b>+' + fmt(k.takipci - once) + '</b> yeni takipçi');
+        }
+        if ('takipciMetin' in k) metin('takipciMetin', k.takipciMetin || '');
+        if ('kategori' in k) metin('kategori', k.kategori || '');
+        if ('toplam' in k) metin('toplam', kisa(k.toplam));
+        if ('yayinTakip' in k) metin('yayinTakip', kisa(k.yayinTakip));
+        if ('kapak' in k) { const e = $('[data-b="kapak"]'); if (e) e.style.backgroundImage = k.kapak ? 'url("' + encodeURI(k.kapak) + '")' : ''; }
+        if ('canli' in k) {
+          const once = d.canli; d.canli = k.canli;
+          ic.classList.toggle('canli', k.canli);
+          metin('durum', k.canli ? 'Canlı' : 'Yayında değil');
+          if (!k.canli) {
+            d.bas = null; d.zirve = 0; gecmis.length = 0; cizgi();
+            metin('izleyici', '0'); metin('sure', ''); metin('zirve', ''); metin('baslik', '');
+            if (once) c.olay('Yayın sona erdi', 'sakin');
+            else if (once === null) c.bos('Şu anda yayında değil', 'Yayın başladığında panel kendiliğinden açılır.');
+          }
+        }
+        if ('bas' in k) d.bas = k.bas;
+        if ('baslik' in k && d.canli) metin('baslik', k.baslik || '');
+        if ('izleyici' in k && d.canli && k.izleyici != null) {
+          const yeniZirve = d.zirve && k.izleyici > d.zirve;
+          d.izleyici = k.izleyici; d.zirve = Math.max(d.zirve, k.izleyici);
+          metin('izleyici', fmt(k.izleyici)); metin('zirve', 'En yüksek ' + fmt(d.zirve));
+          gecmis.push({ t: new Date(), v: k.izleyici }); if (gecmis.length > 240) gecmis.shift(); cizgi();
+          if (p === 'tiktok' && yeniZirve && gecmis.length > 4) c.olay('Yeni en yüksek izleyici: <b>' + fmt(d.zirve) + '</b>');
+        }
+        tik();
+      },
+
+      mesaj(m) {
+        if (m.id && chat.querySelector('[data-id="' + CSS.escape(m.id) + '"]')) return;
+        const el = document.createElement('div');
+        el.className = 'msg'; if (m.id) el.dataset.id = m.id; el.dataset.k = m.anahtar || '';
+        const rozet = m.rozet ? '<span class="bd">' + m.rozet + '</span>' : '';
+        if (p === 'youtube') {
+          el.innerHTML = (guvenliURL(m.avatar) ? '<img class="av" alt="" src="' + esc(guvenliURL(m.avatar)) + '">' : '<span class="av">' + esc((m.isim || '?').replace(/^@/, '').charAt(0).toLocaleUpperCase('tr')) + '</span>') + '<div><span class="u ' + (m.sinif || '') + '" style="' + (m.renk ? 'color:' + m.renk : '') + '">' + esc(m.isim) + '</span>' + rozet + '<span class="c">' + m.html + '</span></div>';
+        } else {
+          el.innerHTML = (m.yanit ? '<span class="reply kirp">' + m.yanit + '</span>' : '') + '<span class="tm">' + ssdd(m.zaman || new Date()) + '</span>' + rozet +
+            '<span class="u" style="color:' + okunur(m.renk) + '">' + esc(m.isim) + '</span>' + (m.eylem ? ' ' : ': ') + '<span class="c"' + (m.eylem ? ' style="font-style:italic"' : '') + '>' + m.html + '</span>';
+        }
+        if (d.isim && (m.duz || '').toLowerCase().includes('@' + d.isim.toLowerCase())) el.classList.add('bahis');
+        ekle(el);
+      },
+      olay(html, sinif = '') { const el = document.createElement('div'); el.className = 'sys ' + sinif; el.innerHTML = html; ekle(el); },
+      ozel(el) { ekle(el); },
+      bos(b, t) { chat.innerHTML = '<div class="bos"><b>' + esc(b) + '</b>' + t + '</div>'; },
+      bosalt() { const b = chat.querySelector('.bos'); if (b) b.remove(); },
+      sil(id) { const e = id && chat.querySelector('[data-id="' + CSS.escape(id) + '"]'); if (e) e.classList.add('silindi'); },
+      silKisi(k) { chat.querySelectorAll('.msg[data-k="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('silindi')); },
+      temizle() { chat.innerHTML = ''; },
+    };
+    function tik() { if (d.canli && d.bas) metin('sure', sure(d.bas)); }
+    const saat = setInterval(tik, 1000);
+    metin('durum', 'Bağlanıyor'); metin('izleyici', '–'); metin('takipci', '–'); metin('takipciKisa', '–'); metin('toplam', '–'); metin('yayinTakip', '–');
+    return c;
+  }
+
+  // Bir işi, panel açık kaldığı sürece aralıklarla tekrarlar. İş, sonraki aralığı (ms) döndürebilir.
+  function dongu(c, is, ms) {
+    let ust = 0;
+    const calis = async () => {
+      let sonraki = ms;
+      try { const s = await is(); ust = 0; if (typeof s === 'number') sonraki = s; }
+      catch (e) {
+        if (!c.acik) return;
+        if (e.tur === 'dur') return;
+        if (e.tur === 'yok') { sonuclanamadi(c, e); return; }
+        if (e.tur === 'yardimci') { yardimciBekle(c, calis); return; }
+        ust++;
+        c.bag('kotu', 'Bağlantı kurulamadı, tekrar deneniyor');
+        sonraki = Math.min(60000, 3000 * 2 ** Math.min(ust, 5));
+      }
+      if (c.acik) c.sonra(calis, sonraki);
+    };
+    calis();
+  }
+
+  function sonuclanamadi(c, e) {
+    const { p, link } = c;
+    if (c.d.canli !== null) { c.bag('kotu', e.message); return; }
+    girisAc(p, { hata: e.message === 'yok' ? 'Bu linkte bir hesap bulunamadı. Linki kontrol et.' : e.message, link });
+  }
+
+  function yardimciBekle(c, devam) {
+    if (c.yardimciBekliyor) { c.yardimciBekliyor.push(devam); return; }
+    c.yardimciBekliyor = [devam];
+    c.bag('kotu', 'Yardımcı kapalı');
+    c.bos('Yardımcı çalışmıyor', AD[c.p] + ' için panelin yanındaki yardımcının açık olması gerekir.' +
+      '<ol><li>OBS\'de Araçlar, Betikler menüsünü aç.</li><li>Artı düğmesine bas ve panelin klasöründeki <code>yayin-paneli.lua</code> dosyasını seç.</li></ol>' +
+      '<p>OBS dışında denemek için <code>yardimci-baslat.bat</code> dosyasını aç. Panel, yardımcıyı görünce kendiliğinden devam eder.</p>');
+    const bak = async () => {
+      if (await yardimciVar()) { const l = c.yardimciBekliyor; c.yardimciBekliyor = null; if (!c.acik) return; c.bosalt(); c.bag('', 'Bağlanıyor'); l.forEach(f => f()); }
+      else c.sonra(bak, 3000);
+    };
+    c.sonra(bak, 2000);
+  }
+
+  // Koptukça yeniden bağlanan websocket
+  function soket(c, url, { ac, veri, durum }) {
+    let ws, deneme = 0, bitti = false, son = Date.now(), nabiz;
+    const bagla = () => {
+      if (bitti || !c.acik) return;
+      ws = new WebSocket(url); son = Date.now();
+      ws.onopen = () => ac(ws);
+      ws.onmessage = e => { son = Date.now(); deneme = 0; veri(e.data, ws); };
+      ws.onclose = () => { if (bitti || !c.acik) return; durum(false); c.sonra(bagla, Math.min(30000, 1000 * 2 ** deneme++)); };
+    };
+    nabiz = setInterval(() => { if (ws && ws.readyState === 1 && Date.now() - son > 400000) ws.close(); }, 20000);
+    const kapat = () => { bitti = true; clearInterval(nabiz); if (ws) ws.close(); };
+    c.temizlikte(kapat);
+    bagla();
+    return { kapat, gonder: s => ws && ws.readyState === 1 && ws.send(s) };
+  }
+
+  // ================= Kick =================
+  const KICK_ROZET = {
+    broadcaster: ['#ff5c5c', 'Yayıncı', '★'], moderator: ['#00c7ff', 'Moderatör', 'M'], vip: ['#ff7ad9', 'VIP', 'V'], og: ['#ffd400', 'OG', 'O'],
+    founder: ['#ffb020', 'Kurucu', 'K'], verified: ['#53fc18', 'Doğrulanmış', '✓'], staff: ['#a970ff', 'Kick ekibi', 'S'],
+    sub_gifter: ['#ff9f43', 'Abonelik hediye eden', 'H'], subscriber: ['#53fc18', 'Abone', 'A'], bot: ['#8b959b', 'Bot', 'B'],
+  };
+  function kickBaslat(c, hedef) {
+    let sohbet = null, aboneRozet = [], kanalId, odaId;
+    const icerik = t => esc(t).replace(/\[emote:(\d+):([^\]]*)\]/g, (_, id, ad) => '<img class="emote" src="https://files.kick.com/emotes/' + id + '/fullsize" alt="' + ad + '" title="' + ad + '">');
+    const rozetler = l => (l || []).map(b => {
+      if (b.type === 'subscriber' && aboneRozet.length) {
+        let s = aboneRozet[0]; for (const r of aboneRozet) if (r.ay <= (b.count || 1)) s = r;
+        return '<img src="' + esc(guvenliURL(s.src)) + '" alt="" title="Abone (' + (+b.count || 1) + ' ay)">';
+      }
+      const [bg, t, s] = KICK_ROZET[b.type] || ['#8b959b', b.text || b.type, (b.text || b.type || '?').charAt(0).toUpperCase()];
+      return '<span style="background:' + bg + '" title="' + esc(t) + '">' + esc(s) + '</span>';
+    }).join('');
+    const mesaj = m => {
+      if (!m || !m.sender) return;
+      let meta = m.metadata; if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (_) { meta = null; } }
+      const k = m.sender.identity || {}, z = new Date(m.created_at);
+      c.mesaj({
+        id: m.id, anahtar: (m.sender.slug || m.sender.username || '').toLowerCase(), isim: m.sender.username, renk: k.color, rozet: rozetler(k.badges),
+        html: icerik(m.content), duz: m.content, zaman: isNaN(z) ? null : z,
+        yanit: m.type === 'reply' && meta && meta.original_sender ? '@' + esc(meta.original_sender.username) + ': ' + esc((meta.original_message && meta.original_message.content || '').replace(/\[emote:\d+:([^\]]*)\]/g, '$1')) : '',
+      });
+    };
+    const olay = (ad, v) => {
+      switch (ad.replace(/^App\\Events\\/, '')) {
+        case 'ChatMessageEvent': mesaj(v); break;
+        case 'MessageDeletedEvent': c.sil(v.message && v.message.id); break;
+        case 'ChatroomClearEvent': c.temizle(); c.olay('Sohbet temizlendi', 'sakin'); break;
+        case 'UserBannedEvent': if (v.user) { c.silKisi((v.user.slug || v.user.username).toLowerCase()); c.olay('<b>' + esc(v.user.username) + '</b> ' + (v.permanent ? 'yasaklandı' : 'susturuldu' + (v.duration ? ' (' + (+v.duration) + ' dk)' : '')), 'sakin'); } break;
+        case 'SubscriptionEvent': c.olay('<b>' + esc(v.username) + '</b> abone oldu' + (v.months > 1 ? ', ' + (+v.months) + '. ay' : '')); break;
+        case 'GiftedSubscriptionsEvent': if (!(v.chunk_details && v.chunk_details.chunk_index > 0)) c.olay('<b>' + esc(v.gifter_username || 'Anonim') + '</b> ' + fmt(v.gifted_total || (v.gifted_usernames || []).length) + ' abonelik hediye etti'); break;
+        case 'StreamHostedEvent': c.olay('<b>' + esc(v.user && v.user.username || v.host_username) + '</b> ' + fmt(v.message && v.message.numberOfViewers || v.number_viewers || 0) + ' izleyiciyle geldi'); break;
+        case 'KicksGifted': { const n = v.gift && v.gift.amount || v.amount; c.olay('<b>' + esc(v.sender && v.sender.username || v.username || 'Biri') + '</b> ' + (n ? fmt(n) + ' ' : '') + 'Kicks gönderdi' + (v.message ? ': ' + icerik(v.message) : '')); break; }
+        case 'RewardRedeemedEvent': c.olay('<b>' + esc(v.username) + '</b> “' + esc(v.reward_title) + '” ödülünü aldı' + (v.user_input ? ': ' + esc(v.user_input) : '')); break;
+        case 'FollowersUpdated': { const n = parseInt(v.followersCount ?? v.followers_count, 10); if (!isNaN(n)) c.kanal({ takipci: n }); break; }
+        case 'LivestreamUpdated': if (v.livestream && v.livestream.session_title) c.kanal({ baslik: v.livestream.session_title }); break;
+      }
+    };
+    async function sohbetAc() {
+      if (sohbet) return; sohbet = { kapat() {} };
+      c.bosalt();
+      try {
+        const j = await getJSON('https://kick.com/api/v2/channels/' + kanalId + '/messages');
+        if (!c.acik) return;
+        (j.data && j.data.messages || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).slice(-GECMIS).forEach(mesaj);
+      } catch (_) { /* geçmiş alınamazsa canlı sohbet yine de akar */ }
+      if (!c.acik) return;
+      c.bag('', 'Sohbete bağlanılıyor');
+      sohbet = soket(c, 'wss://ws-' + PUSHER_CLUSTER + '.pusher.com/app/' + PUSHER_KEY + '?protocol=7&client=js&version=8.4.0&flash=false', {
+        ac() {},
+        durum() { c.bag('kotu', 'Sohbet koptu, yeniden bağlanılıyor'); },
+        veri(ham, ws) {
+          let m, v; try { m = JSON.parse(ham); v = typeof m.data === 'string' ? JSON.parse(m.data) : m.data; } catch (_) { return; }
+          if (m.event === 'pusher:connection_established') {
+            ['chatrooms.' + odaId + '.v2', 'chatrooms.' + odaId, 'chatroom_' + odaId, 'channel.' + kanalId, 'channel_' + kanalId]
+              .forEach(k => ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: k } })));
+            c.bag('iyi', 'Sohbet bağlı');
+          } else if (m.event === 'pusher:ping') ws.send('{"event":"pusher:pong","data":{}}');
+          else if (m.event === 'pusher:error') { if (v && v.code >= 4000 && v.code < 4100) { sohbet.kapat(); c.bag('kotu', 'Kick sohbet anahtarını değiştirmiş, README\'deki çözüme bak'); } }
+          else olay(m.event, v || {});
+        },
+      });
+      const nabiz = setInterval(() => sohbet.gonder && sohbet.gonder('{"event":"pusher:ping","data":{}}'), 60000);
+      c.temizlikte(() => clearInterval(nabiz));
+    }
+    dongu(c, async () => {
+      const j = await getJSON('https://kick.com/api/v2/channels/' + encodeURIComponent(hedef.ad), { headers: { Accept: 'application/json' } });
+      if (!c.acik) return;
+      const ls = j.livestream && j.livestream.is_live !== false ? j.livestream : null;
+      kanalId = j.id; odaId = j.chatroom && j.chatroom.id;
+      aboneRozet = (j.subscriber_badges || []).map(b => ({ ay: b.months, src: b.badge_image && b.badge_image.src })).filter(b => b.src).sort((a, b) => a.ay - b.ay);
+      const t = parseInt(j.followers_count, 10);
+      const bas = ls && (ls.start_time || ls.created_at);
+      c.kanal({ isim: j.user && j.user.username || j.slug, avatar: j.user && j.user.profile_pic, takipci: isNaN(t) ? null : t, canli: !!ls });
+      if (ls) {
+        c.kanal({ bas: new Date(/T/.test(bas) ? bas : bas.replace(' ', 'T') + 'Z'), baslik: ls.session_title, izleyici: ls.viewer_count });
+        sohbetAc();
+      } else { if (sohbet) { sohbet.kapat(); sohbet = null; } c.bag('iyi', 'Yayın bekleniyor'); }
+    }, 20000);
+  }
+
+  // ================= Twitch =================
+  function twitchBaslat(c, hedef) {
+    let sohbet = null, rozet = {}, rozetAlindi = false;
+    const gql = async (query, variables) => {
+      const j = await getJSON('https://gql.twitch.tv/gql', { method: 'POST', headers: { 'Client-ID': TWITCH_ISTEMCI, 'Content-Type': 'text/plain' }, body: JSON.stringify({ query, variables }) });
+      if (!j.data) throw new Hata('ag', 'Twitch yanıt vermedi');
+      return j.data;
+    };
+    const rozetEkle = l => (l || []).forEach(b => { rozet[b.setID + '/' + b.version] = b; });
+    const cozTag = s => s.replace(/\\(.)/g, (_, x) => ({ s: ' ', ':': ';', r: '', n: ' ', '\\': '\\' }[x] ?? x));
+
+    function satir(ham) {
+      const m = /^(?:@(\S+) )?(?::(\S+) )?(\S+)(?: (.*))?$/.exec(ham); if (!m) return null;
+      const tag = {};
+      (m[1] || '').split(';').forEach(t => { const i = t.indexOf('='); if (i > 0) tag[t.slice(0, i)] = cozTag(t.slice(i + 1)); });
+      const p = m[4] || '', i = p.startsWith(':') ? 0 : p.indexOf(' :');
+      return { tag, kim: (m[2] || '').split('!')[0], komut: m[3], son: i < 0 ? '' : p.slice(p.startsWith(':') ? 1 : i + 2) };
+    }
+    function icerik(metin, tanim) {
+      const h = Array.from(metin), yer = [];
+      (tanim || '').split('/').forEach(e => { const [id, ar] = e.split(':'); (ar || '').split(',').forEach(a => { const [b, s] = a.split('-').map(Number); if (id && s >= b) yer.push([b, s, id]); }); });
+      yer.sort((a, b) => a[0] - b[0]);
+      let out = '', i = 0;
+      for (const [b, s, id] of yer) { if (b < i) continue; out += esc(h.slice(i, b).join('')) + emoteHTML('https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(id) + '/default/dark/2.0', h.slice(b, s + 1).join('')); i = s + 1; }
+      return out + esc(h.slice(i).join(''));
+    }
+    function mesaj(s) {
+      let t = s.son, eylem = false, kay = 0;
+      const a = /^\x01ACTION (.*)\x01$/.exec(t); if (a) { t = a[1]; eylem = true; }
+      const tg = s.tag;
+      const zaman = new Date(+tg['tmi-sent-ts'] || Date.now());
+      const r = (tg.badges || '').split(',').map(k => rozet[k]).filter(Boolean).map(b => '<img src="' + esc(guvenliURL(b.imageURL)) + '" alt="" title="' + esc(b.title) + '">').join('');
+      if (tg.bits) c.olay('<b>' + esc(tg['display-name'] || s.kim) + '</b> ' + fmt(+tg.bits) + ' bit gönderdi');
+      c.mesaj({ id: tg.id, anahtar: (s.kim || tg.login || '').toLowerCase(), isim: tg['display-name'] || s.kim || tg.login, renk: tg.color || '#b9a3e3', rozet: r, html: icerik(t, tg.emotes), duz: t, zaman, eylem,
+        yanit: tg['reply-parent-msg-body'] ? '@' + esc(tg['reply-parent-display-name']) + ': ' + esc(tg['reply-parent-msg-body']) : '' });
+    }
+    function bildirim(s) {
+      const g = s.tag, k = '<b>' + esc(g['display-name'] || g.login) + '</b> ';
+      const ay = +g['msg-param-cumulative-months'];
+      switch (g['msg-id']) {
+        case 'sub': c.olay(k + 'abone oldu'); break;
+        case 'resub': c.olay(k + (ay ? ay + ' aydır abone' : 'aboneliğini yeniledi')); break;
+        case 'submysterygift': c.olay(k + fmt(+g['msg-param-mass-gift-count']) + ' abonelik hediye etti'); break;
+        case 'subgift': if (!g['msg-param-community-gift-id'] || g['msg-param-community-gift-id'] === '0') c.olay(k + '<b>' + esc(g['msg-param-recipient-display-name']) + '</b> için abonelik hediye etti'); break;
+        case 'raid': c.olay('<b>' + esc(g['msg-param-displayName'] || g['display-name']) + '</b> ' + fmt(+g['msg-param-viewerCount']) + ' izleyiciyle geldi'); break;
+        case 'announcement': c.olay(k + 'duyurdu: ' + icerik(s.son, g.emotes)); return;
+        default: if (g['system-msg']) c.olay(esc(g['system-msg']));
+      }
+      if (s.son) mesaj(s);
+    }
+    function sohbetAc() {
+      if (sohbet) return;
+      c.bosalt(); c.bag('', 'Sohbete bağlanılıyor');
+      sohbet = soket(c, 'wss://irc-ws.chat.twitch.tv:443', {
+        ac(ws) { ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands'); ws.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000))); ws.send('JOIN #' + hedef.ad); },
+        durum() { c.bag('kotu', 'Sohbet koptu, yeniden bağlanılıyor'); },
+        veri(ham, ws) {
+          for (const x of ham.split('\r\n')) {
+            const s = x && satir(x); if (!s) continue;
+            switch (s.komut) {
+              case 'PING': ws.send('PONG :' + s.son); break;
+              case 'ROOMSTATE': c.bag('iyi', 'Sohbet bağlı'); break;
+              case 'PRIVMSG': mesaj(s); break;
+              case 'USERNOTICE': bildirim(s); break;
+              case 'CLEARMSG': c.sil(s.tag['target-msg-id']); break;
+              case 'CLEARCHAT':
+                if (!s.son) { c.temizle(); c.olay('Sohbet temizlendi', 'sakin'); break; }
+                c.silKisi(s.son.toLowerCase());
+                c.olay('<b>' + esc(s.son) + '</b> ' + (s.tag['ban-duration'] ? 'susturuldu (' + fmt(+s.tag['ban-duration']) + ' sn)' : 'yasaklandı'), 'sakin'); break;
+              case 'RECONNECT': ws.close(); break;
+            }
+          }
+        },
+      });
+    }
+    dongu(c, async () => {
+      const { user: u } = await gql('query($l:String!){user(login:$l){displayName profileImageURL(width:70) followers{totalCount} stream{type title viewersCount createdAt game{displayName}}}}', { l: hedef.ad });
+      if (!c.acik) return;
+      if (!u) throw new Hata('yok');
+      if (!rozetAlindi) {
+        rozetAlindi = true;
+        gql('query($l:String!){badges{setID version title imageURL(size:DOUBLE)} user(login:$l){broadcastBadges{setID version title imageURL(size:DOUBLE)}}}', { l: hedef.ad })
+          .then(d => { rozetEkle(d.badges); rozetEkle(d.user && d.user.broadcastBadges); }).catch(() => { rozetAlindi = false; });
+      }
+      const s = u.stream && u.stream.type === 'live' ? u.stream : null;
+      c.kanal({ isim: u.displayName, avatar: u.profileImageURL, takipci: u.followers && u.followers.totalCount, canli: !!s, kategori: s && s.game ? s.game.displayName : '' });
+      if (s) { c.kanal({ bas: new Date(s.createdAt), baslik: s.title, izleyici: s.viewersCount }); sohbetAc(); }
+      else { if (sohbet) { sohbet.kapat(); sohbet = null; } c.bag('iyi', 'Yayın bekleniyor'); }
+    }, 30000);
+  }
+
+  // ================= YouTube =================
+  function youtubeBaslat(c, hedef) {
+    let yayin = null;       // { id, bitti }
+    let yer = hedef;        // izlenen adres; yayın linki bitince hesaba döner
+    const YT = 'https://www.youtube.com';
+    const runs = t => t ? (t.simpleText ?? (t.runs || []).map(r => r.text || '').join('')) : '';
+    const icerik = t => t && t.runs ? t.runs.map(r => {
+      if (!r.emoji) return esc(r.text);
+      const g = r.emoji.image && r.emoji.image.thumbnails, ad = (r.emoji.shortcuts || [])[0] || r.emoji.emojiId || '';
+      return r.emoji.isCustomEmoji ? emoteHTML(g && g[g.length - 1].url, ad) : (r.emoji.emojiId ? esc(r.emoji.emojiId) : '');
+    }).join('') : esc(t && t.simpleText);
+    const sonResim = t => t && t.thumbnails && t.thumbnails.length ? t.thumbnails[t.thumbnails.length - 1].url : '';
+    const argb = n => { n = Number(n); return isNaN(n) ? '#1565c0' : 'rgb(' + ((n >>> 16) & 255) + ',' + ((n >>> 8) & 255) + ',' + (n & 255) + ')'; };
+
+    async function sayfa() {
+      const { metin } = await al(YT + (yer.video ? '/watch?v=' + yer.video + '&hl=tr' : yer.yol + '/live?hl=tr'));
+      const pr = jsonBul(metin, 'ytInitialPlayerResponse'), d = jsonBul(metin, 'ytInitialData');
+      const vd = pr && pr.videoDetails, mf = pr && pr.microformat && pr.microformat.playerMicroformatRenderer;
+      const yb = mf && mf.liveBroadcastDetails;
+      if (yer.video && !vd) throw new Hata('yok', 'Bu video açılamıyor. Linki kontrol et ya da hesap linkini kullan.');
+      if (yer.video && !vd.isLiveContent) throw new Hata('yok', 'Bu link normal bir video, canlı yayın değil. Yayın ya da hesap linkini yapıştır.');
+      const canli = !!(yb && yb.isLiveNow);
+      const sahip = bul(d, 'videoOwnerRenderer'), kanal = d && d.metadata && d.metadata.channelMetadataRenderer;
+      if (!vd && !kanal) throw new Hata('ag', 'YouTube sayfası okunamadı');
+      const abone = sahip ? runs(sahip.subscriberCountText) : ((/"([^"\\]{1,24} abone)"/.exec(metin) || [])[1] || '');
+      c.kanal({
+        isim: sahip ? runs(sahip.title) : kanal ? kanal.title : vd.author,
+        avatar: sahip ? sonResim(sahip.thumbnail) : kanal ? sonResim(kanal.avatar) : '',
+        takipciMetin: abone, canli, kapak: canli ? 'https://i.ytimg.com/vi/' + vd.videoId + '/hqdefault_live.jpg' : '',
+      });
+      if (canli) c.kanal({ bas: yb.startTimestamp ? new Date(yb.startTimestamp) : null, baslik: vd.title });
+      else if (yer.video && vd.channelId) yer = { yol: '/channel/' + vd.channelId };
+      return canli ? vd.videoId : null;
+    }
+
+    const baglam = surum => ({ client: { clientName: 'WEB', clientVersion: surum || '2.20261222.00.00', hl: 'tr', gl: 'TR' } });
+
+    function yayinAc(id) {
+      const y = yayin = { id, bitti: false };
+      const surer = () => c.acik && !y.bitti;
+      let surum = '', devam = null, ilk = true;
+      const gorulen = new Set();
+
+      const rozetler = l => {
+        const o = { html: '', renk: '', sinif: '' };
+        (l || []).forEach(b => {
+          b = b.liveChatAuthorBadgeRenderer; if (!b) return;
+          const t = b.icon && b.icon.iconType;
+          if (t === 'OWNER') o.sinif = 'sahip';
+          else if (t === 'MODERATOR') { o.renk = '#7ba7ff'; o.html += '<span style="background:#7ba7ff" title="Moderatör">M</span>'; }
+          else if (t === 'VERIFIED') o.html += '<span style="background:#aaa" title="Doğrulanmış">✓</span>';
+          else if (b.customThumbnail) { o.renk = o.renk || '#3fc75a'; o.html += '<img src="' + esc(guvenliURL(sonResim(b.customThumbnail))) + '" alt="" title="' + esc(b.tooltip) + '">'; }
+        });
+        return o;
+      };
+      function oge(o) {
+        const m = o.liveChatTextMessageRenderer, para = o.liveChatPaidMessageRenderer || o.liveChatPaidStickerRenderer;
+        const uye = o.liveChatMembershipItemRenderer, hediye = o.liveChatSponsorshipsGiftPurchaseAnnouncementRenderer;
+        const r = m || para || uye || hediye; if (!r) return;
+        if (r.id) { if (gorulen.has(r.id)) return; gorulen.add(r.id); if (gorulen.size > 3000) gorulen.delete(gorulen.values().next().value); }
+        const isim = runs(r.authorName);
+        if (m) {
+          const b = rozetler(r.authorBadges);
+          c.mesaj({ id: r.id, anahtar: r.authorExternalChannelId, isim, avatar: sonResim(r.authorPhoto), rozet: b.html, renk: b.renk, sinif: b.sinif, html: icerik(r.message), duz: runs(r.message) });
+        } else if (para) {
+          const el = document.createElement('div'); el.className = 'yt-super'; el.style.background = argb(r.bodyBackgroundColor ?? r.backgroundColor);
+          el.innerHTML = '<div class="ust">' + esc(isim) + ' ' + esc(runs(r.purchaseAmountText)) + ' gönderdi</div>' + (r.message ? '<div class="c">' + icerik(r.message) + '</div>' : '');
+          c.ozel(el);
+        } else if (uye) c.olay('<b>' + esc(isim) + '</b> ' + esc(runs(r.headerPrimaryText) || runs(r.headerSubtext)) + (r.message ? '<br>' + icerik(r.message) : ''));
+        else { const h = r.header && r.header.liveChatSponsorshipsHeaderRenderer; if (h) c.olay('<b>' + esc(runs(h.authorName)) + '</b> ' + esc(runs(h.primaryText))); }
+      }
+      function isle(l) {
+        for (const a of l || []) {
+          if (a.addChatItemAction) oge(a.addChatItemAction.item || {});
+          else if (a.removeChatItemAction) c.sil(a.removeChatItemAction.targetItemId);
+          else if (a.removeChatItemByAuthorAction) c.silKisi(a.removeChatItemByAuthorAction.externalChannelId);
+          else if (a.replaceChatItemAction) c.sil(a.replaceChatItemAction.targetItemId);
+        }
+      }
+
+      c.bosalt(); c.bag('', 'Sohbete bağlanılıyor');
+      dongu(c, async () => {
+        if (!surer()) throw new Hata('dur');
+        if (!devam) {
+          const { metin } = await al(YT + '/live_chat?is_popout=1&hl=tr&v=' + id);
+          if (!surer()) throw new Hata('dur');
+          surum = (/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/.exec(metin) || [])[1];
+          const d = jsonBul(metin, 'ytInitialData'), lc = d && d.contents && d.contents.liveChatRenderer;
+          if (!lc) { c.bag('iyi', 'Yayın izleniyor'); if (!y.kapaliYazildi) { y.kapaliYazildi = true; c.olay('Bu yayında canlı sohbet kapalı', 'sakin'); } return 60000; }
+          // İkinci seçenek "Canlı sohbet": süzülmemiş, tüm mesajlar
+          const menu = bul(lc.header, 'subMenuItems') || [];
+          const rc = menu[1] && menu[1].continuation && menu[1].continuation.reloadContinuationData;
+          devam = rc ? rc.continuation : Object.values(lc.continuations[0])[0].continuation;
+        }
+        let j;
+        try { j = JSON.parse((await al(YT + '/youtubei/v1/live_chat/get_live_chat?prettyPrint=false', { context: baglam(surum), continuation: devam })).metin); }
+        catch (e) { if (e.tur !== 'yardimci') devam = null; throw e; }
+        if (!surer()) throw new Hata('dur');
+        const lc = j.continuationContents && j.continuationContents.liveChatContinuation;
+        if (!lc) { devam = null; return 5000; }
+        isle(ilk ? (lc.actions || []).slice(-GECMIS) : lc.actions); ilk = false;
+        c.bag('iyi', 'Sohbet bağlı');
+        const k = lc.continuations && lc.continuations[0], v = k && Object.values(k)[0];
+        devam = v ? v.continuation : null;
+        return k && k.timedContinuationData ? Math.max(1500, Math.min(5000, v.timeoutMs || 3000)) : 3000;
+      }, 3000);
+
+      dongu(c, async () => {
+        if (!surer()) throw new Hata('dur');
+        const j = JSON.parse((await al(YT + '/youtubei/v1/updated_metadata?prettyPrint=false', { context: baglam(surum), videoId: id })).metin);
+        if (!surer()) throw new Hata('dur');
+        const g = bul(j.actions, 'videoViewCountRenderer'), t = bul(j.actions, 'updateTitleAction');
+        if (t && t.title) c.kanal({ baslik: runs(t.title) });
+        if (g && g.isLive) { const n = parseInt(g.originalViewCount, 10); if (!isNaN(n)) c.kanal({ izleyici: n }); }
+        else y.suphe = true;   // yayın bitmiş olabilir; sayfa döngüsü kontrol eder
+      }, 15000);
+    }
+
+    dongu(c, async () => {
+      // Yayın sürerken sayfayı seyrek, yayın beklerken dakikada bir kontrol et
+      if (yayin && !yayin.suphe && Date.now() - yayin.bakis < 300000) return 10000;
+      const id = await sayfa();
+      if (!c.acik) return;
+      if (yayin && yayin.id !== id) { yayin.bitti = true; yayin = null; }
+      if (id && !yayin) yayinAc(id);
+      if (yayin) { yayin.bakis = Date.now(); yayin.suphe = false; return 10000; }
+      c.bag('iyi', 'Yayın bekleniyor');
+    }, 60000);
+  }
+
+  // ================= TikTok =================
+  function tiktokBaslat(c, hedef) {
+    let oda = null, acildi = false;
+    dongu(c, async () => {
+      if (hedef.kisa) {
+        const { son } = await al(hedef.kisa);
+        const h = linkCoz('tiktok', son);
+        if (h.hata || h.kisa) throw new Hata('yok', 'Bu kısa link bir TikTok hesabına ya da yayınına gitmiyor.');
+        hedef = h;
+      }
+      const { metin } = await al('https://www.tiktok.com/api-live/user/room?aid=1988&app_name=tiktok_web&device_platform=web_pc&sourceType=54&uniqueId=' + encodeURIComponent(hedef.ad));
+      if (!c.acik) return;
+      if (!metin) throw new Hata('ag', 'TikTok yanıt vermedi');
+      const j = JSON.parse(metin), d = j.data;
+      if (j.statusCode === 19881007) throw new Hata('yok');
+      if (!d || !d.user) throw new Hata('ag', 'TikTok yanıt vermedi');
+      const l = d.liveRoom, canli = !!(l && l.status === 2 && d.user.status === 2);
+      c.kanal({ isim: d.user.nickname || hedef.ad, avatar: d.user.avatarThumb, takipci: d.stats && d.stats.followerCount, canli });
+      if (canli) {
+        c.kanal({ bas: l.startTime ? new Date(l.startTime * 1000) : null, baslik: l.title });
+        if (!acildi) {
+          acildi = true; c.bosalt();
+          c.olay('TikTok sohbeti dışarıya açmıyor. Mesajları TikTok\'un kendi yayın ekranından takip et; takipçi ve izleyici hareketleri burada görünür.', 'sakin');
+        }
+        c.bag('iyi', 'Yayın izleniyor');
+        if (!oda) { oda = d.user.roomId; odaIzle(oda); } else if (oda !== d.user.roomId) oda = null;
+      } else { oda = null; acildi = false; c.kanal({ toplam: null, yayinTakip: null }); c.bag('iyi', 'Yayın bekleniyor'); }
+    }, 45000);
+
+    function odaIzle(id) {
+      dongu(c, async () => {
+        if (oda !== id) throw new Hata('dur');
+        const { metin } = await al('https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=' + encodeURIComponent(id));
+        if (oda !== id || !c.acik) throw new Hata('dur');
+        const d = metin && JSON.parse(metin).data;
+        if (!d || d.status !== 2) return 15000;   // bitişi hesap döngüsü bildirir
+        c.bag('iyi', 'Yayın izleniyor');
+        c.kanal({ izleyici: d.user_count, toplam: d.stats && d.stats.total_user, yayinTakip: d.stats && d.stats.follow_count });
+      }, 12000);
+    }
+  }
+
+  // ================= Linkler =================
+  const AD = { kick: 'Kick', twitch: 'Twitch', youtube: 'YouTube', tiktok: 'TikTok' };
+  const BASLAT = { kick: kickBaslat, twitch: twitchBaslat, youtube: youtubeBaslat, tiktok: tiktokBaslat };
+  const ORNEK = {
+    kick: ['https://kick.com/hesabin'],
+    twitch: ['https://www.twitch.tv/hesabin'],
+    youtube: ['https://www.youtube.com/@hesabin', 'https://www.youtube.com/watch?v=yayin'],
+    tiktok: ['https://www.tiktok.com/@hesabin', 'https://www.tiktok.com/@hesabin/live'],
+  };
+  const platformBul = h => /(^|\.)kick\.com$/i.test(h) ? 'kick' : /(^|\.)twitch\.tv$/i.test(h) ? 'twitch'
+    : /(^|\.)(youtube\.com|youtu\.be)$/i.test(h) ? 'youtube' : /(^|\.)tiktok\.com$/i.test(h) ? 'tiktok' : null;
+  const VIDEO = { hata: 'Bu bir video linki. Panel yalnızca canlı yayınları izler; hesap ya da yayın linkini yapıştır.' };
+
+  function linkCoz(p, ham) {
+    const s = String(ham || '').trim();
+    if (!s) return { hata: 'Önce linki yapıştır.' };
+    let yol, u = null;
+    if (/^@?[\p{L}\p{N}_.\-]+$/u.test(s) && !/\.(com|tv|be)$/i.test(s)) yol = [(p === 'youtube' || p === 'tiktok' ? '@' : '') + s.replace(/^@/, '')];
+    else {
+      try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch (_) { return { hata: 'Bu bir link değil. Tarayıcının adres çubuğundan kopyalayıp yapıştır.' }; }
+      const b = platformBul(u.hostname);
+      if (!b) return { hata: 'Bu bir ' + AD[p] + ' linki değil.' };
+      if (b !== p) return { hata: 'Bu bir ' + AD[b] + ' linki. ' + AD[p] + ' linki yapıştır ya da platformu değiştir.' };
+      try { yol = decodeURIComponent(u.pathname).split('/').filter(Boolean); } catch (_) { yol = u.pathname.split('/').filter(Boolean); }
+    }
+    const HESAP = { hata: 'Linkte hesap bulunamadı. Örnek: ' + ORNEK[p][0] };
+    if (p === 'kick' || p === 'twitch') {
+      if (u && /^dashboard\./i.test(u.hostname) && yol[0] === 'u') yol = [yol[1]];
+      if (['videos', 'video', 'clips', 'clip', 'v'].includes(yol[0]) || ['videos', 'video', 'clip'].includes(yol[1]) && yol[2] || (u && /^clips\./i.test(u.hostname))) return VIDEO;
+      const ad = (yol[0] || '').toLowerCase();
+      return /^[a-z0-9_\-]{2,40}$/.test(ad) && !['directory', 'browse', 'dashboard', 'settings'].includes(ad) ? { ad } : HESAP;
+    }
+    if (p === 'youtube') {
+      const id = x => /^[\w-]{11}$/.test(x || '') ? { video: x } : HESAP;
+      if (u && /youtu\.be$/i.test(u.hostname)) return id(yol[0]);
+      if (yol[0] === 'watch') return id(u.searchParams.get('v'));
+      if (yol[0] === 'live_chat') return id(u.searchParams.get('v'));
+      if (yol[0] === 'shorts') return VIDEO;
+      if (['live', 'embed', 'video', 'v'].includes(yol[0])) return id(yol[1]);
+      if (/^@[\p{L}\p{N}_.\-·]{2,60}$/u.test(yol[0] || '')) return { yol: '/' + encodeURIComponent(yol[0]).replace(/^%40/, '@') };
+      if (yol[0] === 'channel' && /^UC[\w-]{22}$/.test(yol[1] || '')) return { yol: '/channel/' + yol[1] };
+      if (['c', 'user'].includes(yol[0]) && yol[1]) return { yol: '/' + yol[0] + '/' + encodeURIComponent(yol[1]) };
+      return HESAP;
+    }
+    if (u && (/^(vm|vt)\./i.test(u.hostname) || yol[0] === 't')) return { kisa: 'https://' + u.hostname + u.pathname };
+    if (yol[1] === 'video' || yol[1] === 'photo') return VIDEO;
+    return /^@[\w.]{1,40}$/.test(yol[0] || '') ? { ad: yol[0].slice(1) } : HESAP;
+  }
+
+  // ================= Ekranlar =================
+  let acikPanel = null;
+  const kapat = () => { if (acikPanel) { acikPanel.kapat(); acikPanel = null; } };
+
+  function secimAc() {
+    kapat();
+    document.body.dataset.p = 'secim';
+    document.title = 'Yayın Paneli';
+    kok.innerHTML = '<div id="secim"><h1>Hangi platformda yayındasın?</h1>' + Object.keys(AD).map(p =>
+      '<button class="bant ' + p + '" data-sec="' + p + '">' + SIMGE[p] + '<span><span class="ad">' + AD[p] + '</span>' +
+      (oku('link.' + p) ? '<span class="kayit">' + esc(oku('link.' + p).replace(/^https?:\/\/(www\.)?/, '')) + '</span>' : '') + '</span></button>').join('') + '</div>';
+    kok.querySelectorAll('[data-sec]').forEach(b => { b.onclick = () => { const p = b.dataset.sec, l = oku('link.' + p); l ? baslat(p, l) : girisAc(p); }; });
+  }
+
+  // Panel çalışırken ayar açılırsa bağlantılar kapanır; vazgeçilirse aynı linkle yeniden açılır.
+  function girisAc(p, { hata = '', vazgec = false, link = oku('link.' + p) } = {}) {
+    kapat();
+    document.body.dataset.p = p;
+    kok.innerHTML = '<div id="giris"><button class="geri" type="button">Platformu değiştir</button><form autocomplete="off"><h2>' + AD[p] + ' yayınını bağla</h2>' +
+      '<label for="link">Hesap linki veya yayın linki</label><input id="link" spellcheck="false" inputmode="url" aria-describedby="hata">' +
+      '<p class="ornek">Örnek:' + ORNEK[p].map(o => '<span>' + esc(o) + '</span>').join('') + '</p><p class="hata" id="hata" role="alert"></p>' +
+      '<div class="sira">' + (vazgec ? '<button type="button" class="dugme" data-vazgec>Vazgeç</button>' : '') + '<button class="dugme ana">Bağlan</button></div></form></div>';
+    const i = $('#link'), h = $('#hata');
+    i.value = link; h.textContent = hata;
+    $('.geri').onclick = secimAc;
+    if (vazgec) $('[data-vazgec]').onclick = () => baslat(p, oku('link.' + p) || link);
+    $('form').onsubmit = e => {
+      e.preventDefault();
+      const c = linkCoz(p, i.value);
+      if (c.hata) { h.textContent = c.hata; i.focus(); return; }
+      baslat(p, i.value.trim());
+    };
+    i.focus(); i.select();
+  }
+
+  function baslat(p, link) {
+    const hedef = linkCoz(p, link);
+    if (hedef.hata) { girisAc(p, { hata: hedef.hata, link }); return; }
+    kapat();
+    yaz('platform', p); yaz('link.' + p, link);
+    const c = acikPanel = panelAc(p);
+    c.p = p; c.link = link;
+    c.bag('', 'Bağlanıyor');
+    BASLAT[p](c, hedef);
+  }
+
+  // ================= Demo (?demo=1&platform=...) =================
+  // Hiçbir yere bağlanmadan sahte verilerle çalışır: görünümü denemek ve ekran görüntüsü almak için.
+  function demo(p) {
+    kapat();
+    const c = acikPanel = panelAc(p); c.p = p; c.link = '';
+    c.bag('iyi', 'Demo, veriler sahte');
+    let izl = 1284, tak = 12840, top = 18420, n = 0;
+    c.kanal({ isim: 'DemoKanal', avatar: '', takipci: tak, takipciMetin: '12,8 B abone', kategori: 'Sohbet', canli: true });
+    c.kanal({ bas: new Date(Date.now() - 5021000), baslik: 'Demo yayın: akşam sohbeti ve oyun', toplam: top, yayinTakip: 64 });
+    for (let i = 0; i < 40; i++) c.kanal({ izleyici: Math.round(900 + i * 9 + Math.sin(i / 3) * 60) });
+    c.kanal({ izleyici: izl });
+    if (p === 'tiktok') { c.temizle(); ['<b>+3</b> yeni takipçi', 'Yeni en yüksek izleyici: <b>1.310</b>', '<b>+7</b> yeni takipçi'].forEach(t => c.olay(t)); }
+    const kisi = [['mod_ayse', '#00c7ff'], ['KeremTR', '#ff7ad9'], ['gece_kusu', '#ffb020'], ['pixelcan', '#a970ff'], ['zeynep_oyunda', '#ff5c5c'], ['murat1903', '#4fd1c5']];
+    const soz = ['Selam herkese', 'bu oyunu ne zamandır bekliyordum', 'efsane hareketti o', 'takip ettim, kolay gelsin', 'müzik ne?', 'o köşeden geldi dikkat et', 'iyi yayınlar', '@DemoKanal ses biraz düşük geliyor', 'clip alın bunu'];
+    const de = () => { const [a, r] = kisi[n % kisi.length]; c.mesaj({ id: 'd' + n, anahtar: a, isim: a, renk: p === 'youtube' ? '' : r, html: esc(soz[n % soz.length]), duz: soz[n % soz.length] }); n++; };
+    if (p !== 'tiktok') { for (let i = 0; i < 7; i++) de(); c.olay('<b>gece_kusu</b> abone oldu, 3. ay'); de(); de(); }
+    const tur = () => {
+      izl = Math.max(50, izl + Math.round((Math.random() - .45) * 40)); top += 9;
+      if (p !== 'tiktok') de();
+      c.kanal({ izleyici: izl, toplam: top }); if (Math.random() < .2) c.kanal({ takipci: ++tak });
+      c.sonra(tur, 1800);
+    };
+    c.sonra(tur, 1800);
+  }
+
+  // ================= Başlangıç =================
+  // Eski Kick panelinden kalan kanal adını taşı
+  try { const e = localStorage.getItem('kickPanel.kanal'); if (e && !oku('link.kick')) yaz('link.kick', 'https://kick.com/' + e); } catch (_) {}
+
+  let ilkLink = params.get('link') || params.get('kanal') || '';
+  let ilkP = (params.get('platform') || '').toLowerCase();
+  if (!AD[ilkP]) { ilkP = ''; try { ilkP = platformBul(new URL(ilkLink).hostname) || ''; } catch (_) {} }
+  if (params.get('demo') === '1') demo(ilkP || 'kick');
+  else if (ilkP) { const l = ilkLink || oku('link.' + ilkP); l ? baslat(ilkP, l) : girisAc(ilkP); }
+  else if (oku('platform') && oku('link.' + oku('platform'))) baslat(oku('platform'), oku('link.' + oku('platform')));
+  else secimAc();
+
+  if (params.get('test') === '1') window.__panel = { linkCoz };
+})();
+</script>
+</body>
+</html>

@@ -1,94 +1,93 @@
-# Kick OBS Panel
+# Yayın Paneli (OBS)
 
-Kick yayınları için OBS paneli: **canlı izleyici sayısı**, **takipçi sayısı** ve **chat** tek pencerede.
-Kurulum gerektirmez; tek bir HTML dosyasıdır ve OBS'in kendi tarayıcısında çalışır.
+Kick, Twitch, YouTube ve TikTok canlı yayınları için OBS paneli: **izleyici sayısı**, **takipçi sayısı**
+ve **sohbet** tek pencerede. Açılışta platformu seçersin, hesap ya da yayın linkini yapıştırırsın;
+panel o platformun kendi tasarımıyla açılır.
 
-<p align="center"><img src="docs/screenshot.png" width="380" alt="Kick OBS Panel ekran görüntüsü"></p>
+<p align="center"><img src="docs/screenshot.png" width="820" alt="Yayın Paneli'nin Kick, Twitch, YouTube ve TikTok görünümleri"></p>
 
 > Ekran görüntüsü demo modundan alınmıştır (`?demo=1`), içindeki kullanıcılar ve mesajlar sahtedir.
 
-## Özellikler
+## Ne gösterir?
 
-- **CANLI / ÇEVRİMDIŞI** durumu, yayın başlığı ve yayın süresi
-- **İzleyici sayısı**, yayın boyunca görülen zirve ile birlikte
-- **Takipçi sayısı**, panel açıldığından beri gelen yeni takipçilerle birlikte
-- **Canlı chat**: rozetler, kullanıcı renkleri, Kick emote'ları, yanıtlar, silinen mesajlar
-- **Bildirimler**: abonelik, hediye abonelik, raid, Kicks, ödül kullanımı, yayın başladı/bitti
-- Açılışta son 40 mesajı yükler; yukarı kaydırınca otomatik kaydırma durur
-- Koyu tema, dar OBS panellerine uygun tasarım, Türkçe arayüz
-- Bağlantı koparsa kendiliğinden yeniden bağlanır
-- Ses veya video oynatmaz; yalnızca sayıları ve chat yazılarını çeker
+| | Kick | Twitch | YouTube | TikTok |
+|---|---|---|---|---|
+| İzleyici, yayın süresi, başlık | ✓ | ✓ | ✓ | ✓ |
+| Takipçi / abone | ✓ | ✓ | ✓ (YouTube yuvarlayarak verir) | ✓ |
+| Canlı sohbet | ✓ | ✓ | ✓ | ✗ |
+| Abonelik, hediye, raid, Super Chat vb. | ✓ | ✓ | ✓ | ✗ |
+| Yardımcı gerekir mi? | Hayır | Hayır | Evet | Evet |
+
+- **Yalnızca canlı yayınları izler.** Normal video ve klip linklerini kabul etmez. Yayın kapalıysa bekler, başlayınca kendiliğinden açılır.
+- **TikTok sohbeti gösterilmez**, çünkü TikTok sohbeti dışarıya açmaz. Bunun yerine izleyici grafiği, toplam izleyen ve yayında gelen takipçiler görünür.
+- Ses veya video oynatmaz.
 
 ## Kurulum
 
-### 1. Dosyayı indir
+### 1. İndir
 
-Bu depoyu indir (**Code → Download ZIP**) ve bir klasöre çıkar, ya da sadece
-[`kick-panel.html`](kick-panel.html) dosyasını indir.
+**Code → Download ZIP** ile indir ve bir klasöre çıkar. Dosyalar aynı klasörde kalmalı.
 
-### 2. Dosyanın adresini al
+### 2. OBS'e panel olarak ekle
 
-`kick-panel.html` dosyasını bir tarayıcıya (Chrome, Edge…) sürükle ve adres çubuğundaki
-adresi kopyala. Şuna benzer olur:
+1. `yayin-paneli.html` dosyasını bir tarayıcıya sürükle ve adres çubuğundaki adresi kopyala. Şuna benzer:
+   `file:///C:/Users/KULLANICI/Downloads/kick-obs-panel/yayin-paneli.html`
+2. OBS'de **Paneller (Docks) → Özel Tarayıcı Panelleri (Custom Browser Docks…)** bölümünü aç.
+3. Bir ad yaz, adresi yapıştır ve **Uygula**'ya bas.
 
-```
-file:///C:/Users/KULLANICI/Downloads/kick-obs-panel/kick-panel.html
-```
+### 3. YouTube ve TikTok için yardımcıyı ekle
 
-Sonuna kendi Kick kullanıcı adını ekle (`kick.com/ahmet` ise `ahmet`):
+Kick ve Twitch kullanıyorsan bu adımı atla.
 
-```
-file:///C:/Users/KULLANICI/Downloads/kick-obs-panel/kick-panel.html?kanal=ahmet
-```
+1. OBS'de **Araçlar (Tools) → Betikler (Scripts)** bölümünü aç.
+2. **+** düğmesine bas ve `yayin-paneli.lua` dosyasını seç.
 
-### 3. OBS'e panel olarak ekle
+Yardımcı bundan sonra OBS ile birlikte açılır ve kapanır. OBS dışında denemek için `yardimci-baslat.bat` dosyasını aç.
 
-1. OBS'de üst menüden **Paneller (Docks) → Özel Tarayıcı Panelleri (Custom Browser Docks…)** bölümünü aç.
-2. **Panel Adı**: `Kick Panel`, **URL**: 2. adımda hazırladığın adres.
-3. **Uygula**'ya bas. Açılan paneli istediğin yere sürükleyip yerleştirebilirsin.
+## Hangi linkler çalışır?
 
-Kanalı sonradan değiştirmek için panelin sağ üstündeki ⚙️ simgesine tıkla.
-URL'de `?kanal=` varsa OBS her açılışta o kanalı kullanır; kalıcı değişiklik için
-Özel Tarayıcı Panelleri'ndeki URL'yi de güncelle.
+| Platform | Örnek |
+|---|---|
+| Kick | `https://kick.com/hesabin` |
+| Twitch | `https://www.twitch.tv/hesabin` |
+| YouTube | `https://www.youtube.com/@hesabin`, `https://www.youtube.com/watch?v=...`, `https://studio.youtube.com/video/.../livestreaming` |
+| TikTok | `https://www.tiktok.com/@hesabin`, `https://www.tiktok.com/@hesabin/live` |
 
-### Sahneye koymak istersen (Tarayıcı Kaynağı)
-
-**Kaynaklar → + → Tarayıcı** ekle, URL alanına aynı adresi yapıştır. Saydam arka plan için
-sonuna `&seffaf=1` ekle. Genişlik ~400, yükseklik ~800 iyi bir başlangıçtır.
+Hesap linki kullanmak daha kullanışlıdır: her yeni yayında link değiştirmen gerekmez.
+Linki ya da platformu değiştirmek için paneldeki ayar düğmesine bas.
 
 ## URL ayarları
 
 | Parametre | Örnek | Açıklama |
 |---|---|---|
-| `kanal` | `?kanal=ahmet` | Takip edilecek Kick kanalı |
-| `yazi` | `&yazi=16` | Yazı boyutu, 10–32 arası (varsayılan 14) |
-| `seffaf` | `&seffaf=1` | Saydam arka plan (Tarayıcı Kaynağı için) |
-| `demo` | `?demo=1` | Kick'e bağlanmadan sahte verilerle önizleme |
-| `pusher`, `cluster` | `&pusher=ANAHTAR&cluster=us2` | Kick chat anahtarını elle değiştirmek için (bkz. Sorun giderme) |
+| `platform`, `link` | `?platform=twitch&link=https://www.twitch.tv/ahmet` | Seçim ekranını atlar. Aynı anda birden çok platform için her birine ayrı panel eklerken kullan |
+| `yazi` | `&yazi=16` | Yazı boyutu, 10-32 arası (varsayılan 14) |
+| `seffaf` | `&seffaf=1` | Saydam arka plan (sahneye Tarayıcı Kaynağı olarak eklerken) |
+| `demo` | `?demo=1&platform=youtube` | Sahte verilerle önizleme |
+| `pusher`, `cluster` | `&pusher=ANAHTAR&cluster=us2` | Kick sohbet anahtarını elle değiştirmek için |
 
-## Nasıl çalışır?
+Eski `kick-panel.html?kanal=ahmet` adresi de çalışmaya devam eder.
 
-| Veri | Kaynak | Sıklık |
-|---|---|---|
-| İzleyici, takipçi, yayın durumu | `https://kick.com/api/v2/channels/{kanal}` | 20 saniyede bir |
-| Önceki chat mesajları | `https://kick.com/api/v2/channels/{kanal-id}/messages` | Açılışta bir kez |
-| Canlı chat ve bildirimler | Kick'in kullandığı Pusher websocket'i (`chatrooms.{id}.v2` vb.) | Anlık |
+## Yardımcı ne yapar?
 
-Kick izleyici ve takipçi sayısını anlık göndermediği için bu sayılar 20 saniyede bir yenilenir.
-Hiçbir veri bir sunucuya gönderilmez; panel doğrudan Kick'e bağlanır ve giriş yapmayı gerektirmez.
+YouTube ve TikTok, bir tarayıcı sayfasının kendilerinden doğrudan veri okumasına izin vermez. `yardimci.ps1`
+panelin istediği herkese açık sayfayı indirip panele verir.
+
+- Yalnızca kendi bilgisayarından erişilir (`127.0.0.1:47821`) ve internetteki sitelerden gelen istekleri reddeder.
+- Yalnızca YouTube ve TikTok adreslerine gider.
+- Hesap, şifre veya oturum kullanmaz, hiçbir şey kaydetmez.
 
 ## Sorun giderme
 
-- **Alt çubukta "Chat anahtarı geçersiz" yazıyor:** Kick chat altyapısının anahtarını değiştirmiş
-  olabilir. Güncel anahtarı bulursan URL'ye `&pusher=YENI_ANAHTAR&cluster=us2` ekleyerek kullanabilirsin.
-  Ayrıca `kick-panel.html` içindeki `PUSHER_KEY` değerini güncelleyip bir issue/PR açman da iyi olur.
-- **"Kick'e ulaşılamadı":** İnternet bağlantını kontrol et; panel kendi kendine tekrar dener.
-- **"Kanal bulunamadı":** Kullanıcı adını `kick.com/` sonrasındaki haliyle yazdığından emin ol.
+- **"Yardımcı çalışmıyor":** Kurulumun 3. adımını yap. Yaptıysan OBS'in Betikler penceresinde betiği yeniden yükle.
+- **"Kick sohbet anahtarını değiştirmiş":** Güncel anahtarı bulursan URL'ye `&pusher=YENI_ANAHTAR&cluster=us2` ekle.
+- **"Bu linkte bir hesap bulunamadı":** Linki tarayıcının adres çubuğundan kopyaladığından emin ol.
 
 ## Uyarı
 
-Bu proje Kick ile resmi bir bağlantıya sahip değildir. Kick'in herkese açık ama belgelenmemiş web
-uç noktalarını kullanır; Kick bunları değiştirirse panelin güncellenmesi gerekebilir.
+Bu proje Kick, Twitch, YouTube veya TikTok ile bağlantılı değildir; adlar ve markalar sahiplerine aittir.
+Platformların herkese açık ama belgelenmemiş web uç noktalarını kullanır. Platformlar bunları değiştirirse
+panelin güncellenmesi gerekebilir.
 
 ## Lisans
 
